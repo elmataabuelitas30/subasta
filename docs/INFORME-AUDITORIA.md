@@ -48,3 +48,12 @@ Ejecutadas y exitosas:
 - BUG-013 (huella del PDF enviada por el cliente) y la clave `service_role` (aún vacía en `.env.local`).
 - La CSP usa `'unsafe-inline'` en scripts; para una CSP estricta se necesitan nonces.
 - Contraseña de la cuenta de prueba de administrador: está en `.test-admin.txt` (no se sube a git); conviene cambiarla antes de producción.
+
+
+## Actualización · revisión del informe de seguridad pegado
+
+Todos los puntos de ese informe ya estaban resueltos en 0014/0015 y en el código (BUG-001, 002, 007, 008, 009, 010 y `tick_auctions` documentado). Lo que seguía abierto era la subida libre al bucket `order-documents`; se endurece con `0019_pdf_compromiso.sql`:
+
+- La ruta del PDF debe tener el formato que genera el servidor (`<operación>/v<versión>-<rol>-<marca>.pdf`), no se puede reutilizar y, en Supabase, el archivo debe existir en el bucket subido por quien acepta.
+- **Riesgo residual:** la base de datos no puede recalcular el SHA-256 del archivo. Cerrarlo del todo exige que el servidor suba el PDF y registre la aceptación con la clave `service_role` (aún vacía en `.env.local`).
+- Historial de git revisado: `.env*` y `.test-admin.txt` nunca se subieron y no hay claves en el código.

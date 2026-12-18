@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -670,8 +670,8 @@ await ok("solo las partes y la administración ven la operación", async () => {
   eq((await as(ADM, "select * from orders where id=$1", [ORD.id])).rows.length, 1);
   eq((await as(C, "select * from order_documents where order_id=$1", [ORD.id])).rows.length, 0);
 });
-const SHA = "a".repeat(64), acc = (u, role, chk = true, doc = DOC.id, sha = SHA) =>
-  as(u, "select accept_commitment($1,$2,$3,$4,$5,$6,'1.2.3.4','test',now(),null)", [ORD.id, doc, role, chk, sha, `${ORD.id}/v1-${role}.pdf`]);
+let n = 0; const SHA = "a".repeat(64), acc = (u, role, chk = true, doc = DOC.id, sha = SHA) =>
+  as(u, "select accept_commitment($1,$2,$3,$4,$5,$6,'1.2.3.4','test',now(),null)", [ORD.id, doc, role, chk, sha, `${ORD.id}/v${doc === DOC.id ? 1 : 2}-${role}-${1700000000000 + (n++)}.pdf`]);
 await rejects("no se puede aceptar sin marcar la casilla", () => acc(B, "buyer", false), "casilla");
 await rejects("un administrador no puede aceptar en nombre del comprador", () => acc(ADM, "buyer"), "Solo el comprador");
 await rejects("otro usuario tampoco", () => acc(C, "buyer"), "Solo el comprador");
@@ -732,8 +732,8 @@ const O2 = (await root("select * from orders where auction_id=$1", [AW2])).rows[
 const D2 = (await root("select * from order_documents where order_id=$1", [O2.id])).rows[0];
 const tr2 = (u, to, note) => as(u, "select order_transition($1,$2,$3)", [O2.id, to, note ?? null]);
 await ok("disputa e incumplimiento exigen motivo y solo el admin declara incumplimiento", async () => {
-  await as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now(),null)", [O2.id, D2.id, "e".repeat(64), `${O2.id}/x.pdf`]);
-  await as(A, "select accept_commitment($1,$2,'seller',true,$3,$4,null,null,now(),null)", [O2.id, D2.id, "f".repeat(64), `${O2.id}/y.pdf`]);
+  await as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now(),null)", [O2.id, D2.id, "e".repeat(64), `${O2.id}/v1-buyer-1700000000001.pdf`]);
+  await as(A, "select accept_commitment($1,$2,'seller',true,$3,$4,null,null,now(),null)", [O2.id, D2.id, "f".repeat(64), `${O2.id}/v1-seller-1700000000002.pdf`]);
   await inl(() => tr2(A, "disputed"), "motivo");
   await tr2(A, "disputed", "El comprador no responde");
   await inl(() => tr2(A, "defaulted", "incumple el pago"), "no permitido");
@@ -835,7 +835,7 @@ await ok("la aceptación usa el identificador fijado por el servidor y se verifi
   const O3 = (await root("select * from orders where auction_id=$1", [AW3])).rows[0];
   const D3 = (await root("select * from order_documents where order_id=$1", [O3.id])).rows[0];
   const ID = "11111111-1111-4111-8111-111111111111";
-  await as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now(),$5)", [O3.id, D3.id, "9".repeat(64), `${O3.id}/q.pdf`, ID]);
+  await as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now(),$5)", [O3.id, D3.id, "9".repeat(64), `${O3.id}/v1-buyer-1700000000003.pdf`, ID]);
   const v = (await as(null, "select verify_acceptance($1) v", [ID])).rows[0].v;
   eq(v.role, "buyer"); eq(v.pdf_sha256, "9".repeat(64)); eq(v.version, 1); eq(v.chain_status, "pending");
   eq(JSON.stringify(v).includes("Beto"), false);
@@ -953,10 +953,19 @@ console.log("\nApariencia (tema)");
 await ok("cada usuario guarda su tema; valores inválidos y anónimos se rechazan", async () => {
   await as(B, "select set_theme('dark')");
   eq((await root("select theme from profiles where id=$1", [B])).rows[0].theme, "dark");
-  eq((await root("select theme from profiles where id=$1", [C])).rows[0].theme, null);
+  eq((await root("select theme from profiles where id=$1", [C])).rows[0].theme, "system"); // predeterminado: automático
   let bad = false; try { await as(B, "select set_theme('rojo')"); } catch { bad = true; } eq(bad, true);
   let anon = false; try { await as(null, "select set_theme('dark')"); } catch { anon = true; } eq(anon, true);
 });
+
+console.log("\nPDF del compromiso: ruta con formato del servidor");
+await rejects("una ruta inventada no se acepta como respaldo del compromiso", async () => {
+  const O = (await root("select id from orders where status='pending_acceptance' limit 1")).rows[0];
+  if (!O) throw new Error("Ruta del PDF inválida (sin operación pendiente en la prueba)");
+  const D = (await root("select id from order_documents where order_id=$1 order by version desc limit 1", [O.id])).rows[0];
+  const buyer = (await root("select buyer_id from orders where id=$1", [O.id])).rows[0].buyer_id;
+  await as(buyer, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now(),null)", [O.id, D.id, "a".repeat(64), `${O.id}/cualquiera.pdf`]);
+}, "Ruta del PDF inválida");
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);
 process.exit(fail ? 1 : 0);
