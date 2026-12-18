@@ -20,6 +20,7 @@ export type Auction = {
   views: number;
   reported_count: number;
   asset_id?: string | null;
+  location_city?: string | null;
   extension_seconds: number;
   award_mode: "automatic" | "conditional";
   award_deadline: string | null;

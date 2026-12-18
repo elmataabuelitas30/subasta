@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getUser, tick } from "@/lib/queries";
 import { AuctionGrid, EmptyState } from "@/components/AuctionCard";
+import { Kpi } from "@/components/SidebarShell";
 import { dateTime, money } from "@/lib/format";
 import type { Auction } from "@/lib/types";
 
@@ -29,10 +30,18 @@ export default async function Page() {
   const bidList = [...seen.values()];
   const followed = ((follows as unknown as { auction: Auction | Auction[] | null }[]) ?? []).map((f) => one(f.auction)).filter(Boolean) as Auction[];
 
+  const leadingNow = bidList.filter(({ a }) => a.status === "active" && a.leader_id === user.id).length;
   return (
     <div className="grid gap-12">
+      <h1 className="text-2xl font-semibold">Resumen</h1>
+      <div className="-mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Pujas activas" value={String(bidList.filter(({ a }) => a.status === "active").length)} />
+        <Kpi label="Vas ganando" value={String(leadingNow)} />
+        <Kpi label="Subastas que sigo" value={String(followed.length)} />
+        <Kpi label="Ganadas" value={String(won?.length ?? 0)} />
+      </div>
       <section>
-        <h2 className="mb-4 text-xl font-bold">Mis ofertas</h2>
+        <h2 className="mb-4 text-lg font-semibold">Mis ofertas</h2>
         {bidList.length === 0 ? <EmptyState title="Todavía no has pujado" href="/subastas" cta="Explorar subastas" /> : (
           <div className="card divide-y divide-line">
             {bidList.map(({ a, mine }) => {
@@ -53,17 +62,17 @@ export default async function Page() {
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-bold">Subastas que sigo</h2>
+        <h2 className="mb-4 text-lg font-semibold">Subastas que sigo</h2>
         {followed.length === 0 ? <EmptyState title="No sigues ninguna subasta" hint="Pulsa “Seguir” en una subasta para recibir avisos cuando esté por terminar." /> : <AuctionGrid items={followed} />}
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-bold">Subastas ganadas</h2>
+        <h2 className="mb-4 text-lg font-semibold">Subastas ganadas</h2>
         {!won?.length ? <EmptyState title="Aún no has ganado subastas" /> : <AuctionGrid items={won as Auction[]} />}
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-bold">Historial de actividad</h2>
+        <h2 className="mb-4 text-lg font-semibold">Historial de actividad</h2>
         {!activity?.length ? <p className="text-sm text-muted">Sin actividad todavía.</p> : (
           <ul className="card divide-y divide-line">
             {activity.map((n) => (

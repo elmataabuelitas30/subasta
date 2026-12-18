@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { createAuction } from "@/app/actions/auctions";
 import { ImageUploader } from "./ImageUploader";
+import { StepHeader, StepNav, useSteps } from "./Steps";
 import type { Category } from "@/lib/types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -14,9 +15,11 @@ export function AuctionForm({ userId, categories, asset }: { userId: string; cat
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const now = new Date();
+  const { step, last, setForm, next, back, shouldSubmit, labels } = useSteps(asset ? ["Activo y precios", "Fechas y reglas"] : ["Producto", "Precios", "Fechas y reglas"]);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!shouldSubmit()) return;
     const f = new FormData(e.currentTarget);
     const num = (k: string) => Number(String(f.get(k) ?? "").replace(/[^\d.]/g, ""));
     const reserve = String(f.get("reserve") ?? "").trim();
@@ -36,18 +39,19 @@ export function AuctionForm({ userId, categories, asset }: { userId: string; cat
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-6">
-      {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-hot">{error}</p>}
+    <form ref={setForm} onSubmit={submit} className="grid gap-6" noValidate>
+      <StepHeader labels={labels} step={step} />
+      {error && <p role="alert" className="rounded-lg border border-hot/20 bg-red-50 px-4 py-3 text-sm font-medium text-hot">{error}</p>}
       {asset ? (
-        <section className="card grid gap-2 p-6">
-          <h2 className="text-lg font-bold">Activo a subastar</h2>
+        <section data-step="0" hidden={step !== 0} className="card grid gap-2 p-5">
+          <h2 className="text-lg font-semibold">Activo a subastar</h2>
           <p className="font-semibold">{asset.title}</p>
           <p className="line-clamp-3 text-sm text-muted">{asset.description}</p>
           <p className="text-xs text-muted">Los datos y las fotos salen del activo aprobado y no se pueden cambiar aquí.</p>
         </section>
       ) : (
-      <section className="card grid gap-5 p-6">
-        <h2 className="text-lg font-bold">Producto</h2>
+      <section data-step="0" hidden={step !== 0} className="grid gap-5">
+        <h2 className="text-lg font-semibold">Producto</h2>
         <div><label className="label" htmlFor="title">Nombre del producto</label><input id="title" name="title" className="field" required minLength={4} maxLength={120} /></div>
         <div><label className="label" htmlFor="category">Categoría</label>
           <select id="category" name="category" className="field" required defaultValue="">
@@ -59,21 +63,22 @@ export function AuctionForm({ userId, categories, asset }: { userId: string; cat
         <div><span className="label">Fotografías (hasta 6)</span><ImageUploader userId={userId} bucket="auction-images" urls={images} onChange={setImages} /></div>
       </section>
       )}
-      <section className="card grid gap-5 p-6 sm:grid-cols-3">
-        <h2 className="text-lg font-bold sm:col-span-3">Precios</h2>
+      <section data-step={asset ? 0 : 1} hidden={step !== (asset ? 0 : 1)} className="grid gap-5 sm:grid-cols-3">
+        <h2 className="text-lg font-semibold sm:col-span-3">Precios</h2>
         <div><label className="label" htmlFor="start_price">Precio inicial (COP)</label><input id="start_price" name="start_price" inputMode="numeric" className="field" required /></div>
         <div><label className="label" htmlFor="reserve">Precio de reserva (opcional)</label><input id="reserve" name="reserve" inputMode="numeric" className="field" aria-describedby="rs" />
           <p id="rs" className="mt-1 text-xs text-muted">Si no se alcanza, no hay venta.</p></div>
         <div><label className="label" htmlFor="min_increment">Incremento mínimo (COP)</label><input id="min_increment" name="min_increment" inputMode="numeric" className="field" required defaultValue="10000" /></div>
       </section>
-      <section className="card grid gap-5 p-6 sm:grid-cols-2">
-        <h2 className="text-lg font-bold sm:col-span-2">Fechas</h2>
+      <div data-step={asset ? 1 : 2} hidden={step !== (asset ? 1 : 2)} className="grid gap-8">
+      <section className="grid gap-5 sm:grid-cols-2">
+        <h2 className="text-lg font-semibold sm:col-span-2">Fechas</h2>
         <div><label className="label" htmlFor="starts_at">Inicio</label><input id="starts_at" name="starts_at" type="datetime-local" className="field" defaultValue={local(now)} required /></div>
         <div><label className="label" htmlFor="ends_at">Finalización</label><input id="ends_at" name="ends_at" type="datetime-local" className="field" defaultValue={local(new Date(now.getTime() + 3 * 86400e3))} required /></div>
         <p className="text-xs text-muted sm:col-span-2">Duración entre 5 minutos y 30 días.</p>
       </section>
-      <section className="card grid gap-5 p-6 sm:grid-cols-2">
-        <h2 className="text-lg font-bold sm:col-span-2">Reglas de cierre</h2>
+      <section className="grid gap-5 sm:grid-cols-2">
+        <h2 className="text-lg font-semibold sm:col-span-2">Reglas de cierre</h2>
         <div><label className="label" htmlFor="extension_seconds">Extensión por puja de último momento</label>
           <select id="extension_seconds" name="extension_seconds" className="field" defaultValue="120">
             {([[30, "30 segundos"], [60, "1 minuto"], [120, "2 minutos"], [300, "5 minutos"], [600, "10 minutos"], [1800, "30 minutos"]] as [number, string][]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -86,7 +91,8 @@ export function AuctionForm({ userId, categories, asset }: { userId: string; cat
           </select>
           <p className="mt-1 text-xs text-muted">Solo aplica si definiste un precio de reserva.</p></div>
       </section>
-      <button className="btn-primary justify-self-start" disabled={pending} type="submit">{pending ? "Publicando…" : "Publicar subasta"}</button>
+      </div>
+      <StepNav step={step} last={last} onBack={back} onNext={next} pending={pending} submitLabel="Publicar subasta" />
     </form>
   );
 }

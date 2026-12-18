@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { completeInspection } from "@/app/actions/assets";
 import { INSPECTION_RESULT } from "@/lib/legal";
+import { ConfirmButton } from "./ConfirmButton";
 import type { ChecklistItem } from "@/lib/types";
 
 export function InspectionForm({ id, initial }: { id: string; initial: string[] }) {
@@ -15,15 +16,7 @@ export function InspectionForm({ id, initial }: { id: string; initial: string[] 
   const upd = (i: number, p: Partial<ChecklistItem>) => setItems((a) => a.map((x, k) => (k === i ? { ...x, ...p } : x)));
 
   return (
-    <form className="grid gap-5" onSubmit={(e) => {
-      e.preventDefault();
-      if (!confirm("Al cerrar la inspección se genera el informe PDF y ya no podrás modificarla. ¿Continuar?")) return;
-      start(async () => {
-        const r = await completeInspection(id, { result, observations: obs, checklist: items });
-        setMsg({ e: r?.error, ok: r?.ok });
-        if (r?.ok) router.refresh();
-      });
-    }}>
+    <form className="grid gap-5" onSubmit={(e) => e.preventDefault()}>
       <section className="card divide-y divide-line">
         <h2 className="p-5 text-lg font-bold">Lista de verificación</h2>
         {items.map((c, i) => (
@@ -58,7 +51,16 @@ export function InspectionForm({ id, initial }: { id: string; initial: string[] 
       </section>
       {msg.e && <p role="alert" className="font-medium text-hot">{msg.e}</p>}
       {msg.ok && <p role="status" className="font-medium text-ok">{msg.ok}</p>}
-      <button className="btn-primary justify-self-start" disabled={pending}>{pending ? "Generando informe…" : "Cerrar inspección y generar informe"}</button>
+      <div>
+        <ConfirmButton className="btn-accent" disabled={pending || !result} label={pending ? "Generando informe…" : "Cerrar inspección y generar informe"}
+          confirmText="Se generará el informe PDF y no podrás modificar la inspección."
+          onConfirm={() => start(async () => {
+            const r = await completeInspection(id, { result, observations: obs, checklist: items });
+            setMsg({ e: r?.error, ok: r?.ok });
+            if (r?.ok) router.refresh();
+          })} />
+        {!result && <p className="mt-2 text-sm text-muted">Elige el resultado para poder cerrar.</p>}
+      </div>
     </form>
   );
 }

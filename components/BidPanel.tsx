@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Countdown, useNow } from "./Countdown";
+import { ConfirmButton } from "./ConfirmButton";
 import { dateTime, money } from "@/lib/format";
 import type { Auction, BidRow } from "@/lib/types";
 
@@ -102,7 +103,6 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
     setMyMax(null); setAutoMsg({ ok: "Puja automática cancelada. Tus pujas ya hechas siguen vigentes." });
   }
   async function decide(accept: boolean) {
-    if (!confirm(accept ? `¿Aceptar la oferta de ${money(live.current_price)}? Quedará adjudicada al mejor postor.` : "¿Rechazar la oferta? La subasta terminará sin venta.")) return;
     setDecMsg("");
     const { error } = await createClient().rpc("award_decide", { p_auction: auction.id, p_accept: accept });
     if (error) setDecMsg(error.message); else refresh();
@@ -134,7 +134,10 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
               <div className="grid gap-3">
                 <p className="rounded-lg bg-brand-soft px-4 py-3 text-sm font-semibold text-brand">
                   La mejor oferta ({money(live.current_price)}) no alcanzó tu precio mínimo. Decide antes del {live.award_deadline ? dateTime(live.award_deadline) : "plazo"}; si no respondes, no habrá venta.</p>
-                <div className="flex gap-2"><button className="btn-primary flex-1" onClick={() => decide(true)}>Aceptar oferta</button><button className="btn-danger flex-1" onClick={() => decide(false)}>Rechazar</button></div>
+                <div className="flex flex-wrap gap-2">
+                  <ConfirmButton className="btn-accent" label="Aceptar oferta" confirmText={`¿Adjudicar por ${money(live.current_price)}?`} onConfirm={() => decide(true)} />
+                  <ConfirmButton className="btn-danger" label="Rechazar" confirmText="¿Terminar sin venta?" onConfirm={() => decide(false)} />
+                </div>
                 {decMsg && <p role="alert" className="text-sm font-medium text-hot">{decMsg}</p>}
               </div>
             ) : iLead ? (

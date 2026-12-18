@@ -25,7 +25,7 @@ export default async function Page() {
   const list = (people as Profile[]) ?? [];
   return (
     <div className="grid gap-6">
-      <h1 className="text-3xl font-bold">Verificación de identidad</h1>
+      <h1 className="text-2xl font-semibold">Verificación de identidad</h1>
       {list.length === 0 && <p className="text-muted">Aún no hay solicitudes de verificación.</p>}
       {list.map((p) => {
         const co = companies?.find((c) => c.owner_id === p.id);

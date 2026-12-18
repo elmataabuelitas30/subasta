@@ -21,7 +21,7 @@ export default async function Page() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Usuarios y roles</h1>
+      <h1 className="text-2xl font-semibold">Usuarios y roles</h1>
       <p className="mb-6 mt-1 text-sm text-muted">{me.isSuper ? "Como administrador general puedes asignar y quitar roles." : "Solo el administrador general puede asignar roles."} Cada cambio queda en la auditoría.</p>
       <div className="card divide-y divide-line">
         {((users as Profile[]) ?? []).map((u) => {

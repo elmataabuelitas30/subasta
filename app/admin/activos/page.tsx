@@ -32,7 +32,7 @@ export default async function Page() {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-3xl font-bold">Activos e inspecciones</h1>
+      <h1 className="text-2xl font-semibold">Activos e inspecciones</h1>
       {(inspectors ?? []).length === 0 && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">No hay inspectores: asigna el rol «Inspector de activos» en Usuarios y roles para poder solicitar inspecciones.</p>}
       {assets.length === 0 && <p className="text-muted">Aún no hay activos enviados a revisión.</p>}
       {assets.map((a) => {

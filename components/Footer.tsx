@@ -6,8 +6,8 @@ export async function Footer() {
   const { data } = await sb.from("company_public").select("*").maybeSingle();
   const c = data as { legal_name?: string; nit?: string; address?: string; city?: string; email?: string; phone?: string } | null;
   return (
-    <footer className="mt-20 border-t border-line bg-surface">
-      <div className="container-x grid gap-6 py-8 text-sm text-muted md:grid-cols-[1.3fr_1fr_1fr]">
+    <footer className="mt-28 border-t border-line bg-surface">
+      <div className="container-x grid gap-8 py-12 text-sm text-muted md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
           <div className="font-semibold text-ink">{c?.legal_name ?? "Ingeserve S.A.S."}</div>
           {c?.nit && <div>NIT {c.nit}</div>}

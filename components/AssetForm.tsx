@@ -3,6 +3,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveAsset, submitAsset, deleteAsset, deleteAssetDocument } from "@/app/actions/assets";
 import { ImageUploader } from "./ImageUploader";
+import { ConfirmButton } from "./ConfirmButton";
+import { StepHeader, StepNav, useSteps } from "./Steps";
 import { SignedLink } from "./KycUploader";
 import { createClient } from "@/lib/supabase/client";
 import { ASSET_DOC_LABEL, CONDITION_LABEL } from "@/lib/legal";
@@ -15,9 +17,11 @@ export function AssetForm({ userId, categories, asset }: { userId: string; categ
   const [msg, setMsg] = useState<{ e?: string; ok?: string }>({});
   const [pending, start] = useTransition();
   const specs = categories.find((c) => c.slug === cat)?.specs ?? [];
+  const { step, last, setForm, next, back, shouldSubmit, labels } = useSteps(["Identificación", "Ficha y ubicación", "Fotografías"]);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!shouldSubmit()) return;
     const f = new FormData(e.currentTarget);
     const g = (k: string) => String(f.get(k) ?? "");
     const sp: Record<string, string> = {};
@@ -35,11 +39,12 @@ export function AssetForm({ userId, categories, asset }: { userId: string; categ
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-6">
-      {msg.e && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-hot">{msg.e}</p>}
+    <form ref={setForm} onSubmit={submit} className="grid gap-6" noValidate>
+      <StepHeader labels={labels} step={step} />
+      {msg.e && <p role="alert" className="rounded-lg border border-hot/20 bg-red-50 px-4 py-3 text-sm font-medium text-hot">{msg.e}</p>}
       {msg.ok && <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm font-medium text-ok">{msg.ok}</p>}
-      <section className="card grid gap-5 p-6 sm:grid-cols-2">
-        <h2 className="text-lg font-bold sm:col-span-2">Identificación del activo</h2>
+      <section data-step="0" hidden={step !== 0} className="grid gap-5 sm:grid-cols-2">
+        <h2 className="text-lg font-semibold sm:col-span-2">Identificación del activo</h2>
         <div className="sm:col-span-2"><label className="label" htmlFor="title">Nombre del activo</label>
           <input id="title" name="title" className="field" required minLength={4} maxLength={120} defaultValue={asset?.title} /></div>
         <div className="sm:col-span-2"><label className="label" htmlFor="category">Categoría</label>
@@ -61,9 +66,10 @@ export function AssetForm({ userId, categories, asset }: { userId: string; categ
           <textarea id="description" name="description" className="field min-h-28 py-3" required minLength={10} maxLength={5000} defaultValue={asset?.description} /></div>
       </section>
 
+      <div data-step="1" hidden={step !== 1} className="grid gap-8">
       {specs.length > 0 && (
-        <section className="card grid gap-5 p-6 sm:grid-cols-2">
-          <h2 className="text-lg font-bold sm:col-span-2">Ficha técnica</h2>
+        <section className="grid gap-5 sm:grid-cols-2">
+          <h2 className="text-lg font-semibold sm:col-span-2">Ficha técnica</h2>
           {specs.map((s) => (
             <div key={s.key}><label className="label" htmlFor={`spec_${s.key}`}>{s.label}{s.unit ? ` (${s.unit})` : ""}</label>
               <input id={`spec_${s.key}`} name={`spec_${s.key}`} className="field" inputMode={s.type === "number" ? "decimal" : undefined} defaultValue={String(asset?.specs?.[s.key] ?? "")} /></div>
@@ -71,17 +77,18 @@ export function AssetForm({ userId, categories, asset }: { userId: string; categ
         </section>
       )}
 
-      <section className="card grid gap-5 p-6 sm:grid-cols-2">
-        <h2 className="text-lg font-bold sm:col-span-2">Ubicación</h2>
+      <section className="grid gap-5 sm:grid-cols-2">
+        <h2 className="text-lg font-semibold sm:col-span-2">Ubicación</h2>
         <div><label className="label" htmlFor="location_city">Ciudad</label><input id="location_city" name="location_city" className="field" required defaultValue={asset?.location_city} /></div>
         <div><label className="label" htmlFor="location_detail">Dirección o referencia (opcional)</label><input id="location_detail" name="location_detail" className="field" defaultValue={asset?.location_detail ?? ""} /></div>
       </section>
+      </div>
 
-      <section className="card grid gap-3 p-6">
-        <h2 className="text-lg font-bold">Fotografías</h2>
+      <section data-step="2" hidden={step !== 2} className="grid gap-3">
+        <h2 className="text-lg font-semibold">Fotografías</h2>
         <ImageUploader userId={userId} bucket="auction-images" urls={images} onChange={setImages} />
       </section>
-      <button className="btn-primary justify-self-start" disabled={pending} type="submit">{pending ? "Guardando…" : asset ? "Guardar cambios" : "Crear activo"}</button>
+      <StepNav step={step} last={last} onBack={back} onNext={next} pending={pending} submitLabel={asset ? "Guardar cambios" : "Crear activo"} />
     </form>
   );
 }
@@ -111,7 +118,7 @@ export function AssetDocs({ userId, assetId, docs, canEdit }: { userId: string; 
 
   return (
     <section className="card grid gap-4 p-6">
-      <h2 className="text-lg font-bold">Documentos</h2>
+      <h2 className="text-lg font-semibold">Documentos</h2>
       <p className="text-sm text-muted">Obligatorio: al menos un documento que acredite la propiedad (tarjeta de propiedad, factura, contrato). Son privados: solo los ven tú, los administradores y el inspector asignado.</p>
       {canEdit && (
         <div className="flex flex-wrap items-end gap-3">
@@ -150,7 +157,7 @@ export function AssetActions({ assetId, status, canSubmit }: { assetId: string; 
       <button className="btn-primary" disabled={pending || !canSubmit} onClick={() => start(async () => {
         const r = await submitAsset(assetId); setMsg({ e: r?.error, ok: r?.ok }); router.refresh();
       })}>{status === "rejected" ? "Volver a enviar a revisión" : "Enviar a revisión"}</button>
-      {status === "draft" && <button className="btn-danger" disabled={pending} onClick={() => { if (confirm("¿Eliminar este activo?")) start(async () => { const r = await deleteAsset(assetId); if (r?.error) setMsg({ e: r.error }); else router.push("/panel/activos"); }); }}>Eliminar</button>}
+      {status === "draft" && <ConfirmButton className="btn-danger" label="Eliminar" confirmText="¿Eliminar este activo?" disabled={pending} onConfirm={() => start(async () => { const r = await deleteAsset(assetId); if (r?.error) setMsg({ e: r.error }); else router.push("/panel/activos"); })} />}
       {!canSubmit && <span className="text-sm text-muted">Sube el documento de propiedad y al menos una foto para enviar.</span>}
       {msg.e && <span role="alert" className="text-sm font-medium text-hot">{msg.e}</span>}
       {msg.ok && <span role="status" className="text-sm font-medium text-ok">{msg.ok}</span>}

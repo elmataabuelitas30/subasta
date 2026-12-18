@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -405,7 +405,10 @@ const aucSql = `insert into auctions (seller_id,title,description,category,start
   values ($1,'Excavadora 320','descripcion larga ok','maquinaria-pesada',1000000,now(),now()+interval '2 days',1000000,$2) returning id`;
 await rejects("con la regla activa no se subasta sin activo", () => as(A, aucSql.replace(",$2)", ",null)"), [A]), "activo aprobado");
 await rejects("no se subasta el activo de otro", () => as(V, aucSql, [V, ASSET]), "no te pertenece");
-await ok("el dueño subasta su activo aprobado", async () => { await as(A, aucSql, [A, ASSET]); });
+await ok("el dueño subasta su activo aprobado y la subasta hereda su ciudad", async () => {
+  const id = (await as(A, aucSql, [A, ASSET])).rows[0].id;
+  eq((await as(null, "select location_city c from auctions where id=$1", [id])).rows[0].c, "Bogotá");
+});
 await rejects("el mismo activo no tiene dos subastas vigentes", () => as(A, aucSql, [A, ASSET]), "vigente");
 await ok("auditoría de la fase 2 completa e íntegra", async () => {
   const r = (await as(ADM, "select action from audit_logs")).rows.map((x) => x.action);

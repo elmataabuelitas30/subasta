@@ -16,7 +16,7 @@ export default async function Page() {
   ]);
   return (
     <div>
-      <h1 className="text-3xl font-bold">Registro de auditoría</h1>
+      <h1 className="text-2xl font-semibold">Registro de auditoría</h1>
       <p role="status" className={`my-5 rounded-lg px-4 py-3 font-semibold ${bad == null ? "bg-green-50 text-ok" : "bg-red-50 text-hot"}`}>
         {bad == null ? "Cadena de hashes íntegra: ningún registro ha sido alterado." : `¡Alerta! Se detectó una alteración desde el registro #${bad}.`}
       </p>

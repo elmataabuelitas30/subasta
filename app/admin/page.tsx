@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { tick } from "@/lib/queries";
 import { getAccess } from "@/lib/access";
+import { Kpi } from "@/components/SidebarShell";
 import { adminResolveReport, adminSetAuctionStatus, adminSetSuspended } from "@/app/actions/auctions";
 import { dateTime, money, STATUS_LABEL } from "@/lib/format";
 import type { Auction, Profile } from "@/lib/types";
@@ -35,13 +36,13 @@ export default async function Page() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Administración</h1>
+      <h1 className="text-2xl font-semibold">Resumen</h1>
       <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {cards.map(([k, v]) => <div key={k} className="card p-4"><div className="text-sm text-muted">{k}</div><div className="text-2xl font-extrabold">{v}</div></div>)}
+        {cards.map(([k, v]) => <Kpi key={k} label={k} value={v} />)}
       </div>
 
       <section className="mt-12">
-        <h2 className="mb-3 text-xl font-bold">Reportes pendientes</h2>
+        <h2 className="mb-3 text-lg font-semibold">Reportes pendientes</h2>
         {!reports?.length ? <p className="text-sm text-muted">No hay reportes abiertos.</p> : (
           <ul className="card divide-y divide-line">
             {(reports as unknown as Report[]).map((r) => (
@@ -58,7 +59,7 @@ export default async function Page() {
       </section>
 
       <section className="mt-12">
-        <h2 className="mb-3 text-xl font-bold">Moderar subastas</h2>
+        <h2 className="mb-3 text-lg font-semibold">Moderar subastas</h2>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[700px] text-left text-sm">
             <thead className="border-b border-line text-muted"><tr><th className="p-3">Título</th><th className="p-3">Estado</th><th className="p-3">Precio</th><th className="p-3">Pujas</th><th className="p-3">Reportes</th><th className="p-3" /></tr></thead>
@@ -81,7 +82,7 @@ export default async function Page() {
       </section>
 
       <section className="mt-12">
-        <h2 className="mb-3 text-xl font-bold">Usuarios</h2>
+        <h2 className="mb-3 text-lg font-semibold">Usuarios</h2>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[600px] text-left text-sm">
             <thead className="border-b border-line text-muted"><tr><th className="p-3">Nombre</th><th className="p-3">Ciudad</th><th className="p-3">Rol</th><th className="p-3">Registro</th><th className="p-3" /></tr></thead>
