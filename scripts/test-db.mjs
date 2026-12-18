@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -1000,6 +1000,84 @@ await ok("similares, referencia de precios, costos y perfil público son de solo
   const pp = (await as(null, "select seller_public_profile($1) p", [A])).rows[0].p;
   eq(pp.id, A); eq(Object.keys(pp).includes("email"), false); eq(Object.keys(pp).includes("document_number"), false);
   eq((await as(null, "select seller_public_profile($1) p", [C])).rows[0].p, null); // quien nunca publicó no tiene perfil público
+});
+
+console.log("\nMapa y ubicación");
+const CALI = (await root("select id from co_places where city='Cali'")).rows[0].id;
+const MED = (await root("select id from co_places where city='Medellín'")).rows[0].id;
+const geoAsset = async (privacy, lat, lng, detail) => {
+  const a = (await root(`insert into assets (owner_id,category,title,description,condition,location_city,status,place_id,department,lat,lng,location_privacy,location_detail)
+    values ('${A}','maquinaria-pesada','Equipo mapa ${privacy}','descripcion larga ok','usado_bueno','Cali','approved',$1,'Valle del Cauca',$2,$3,$4,$5) returning id`, [CALI, lat, lng, privacy, detail])).rows[0].id;
+  const u = (await root(`insert into auctions (seller_id,asset_id,title,description,category,start_price,min_increment,starts_at,ends_at,current_price)
+    values ('${A}',$1,'Subasta mapa ${privacy}','descripcion larga ok','maquinaria-pesada',100,10,now()-interval '1 hour',now()+interval '2 days',100) returning id`, [a])).rows[0].id;
+  return { a, u };
+};
+const EX = await geoAsset("exact", 3.4372, -76.5225, "Calle 13 # 5-20");
+const AP = await geoAsset("approximate", 3.4000, -76.5000, "Bodega privada");
+const CI = await geoAsset("city", 3.4200, -76.4800, "Casa del dueño");
+const km = (la1, lo1, la2, lo2) => 2 * 6371 * Math.asin(Math.sqrt(Math.sin((la2 - la1) * Math.PI / 360) ** 2 + Math.cos(la1 * Math.PI / 180) * Math.cos(la2 * Math.PI / 180) * Math.sin((lo2 - lo1) * Math.PI / 360) ** 2));
+await ok("ubicación exacta: el público ve el punto y la dirección que el vendedor autorizó", async () => {
+  const g = (await as(null, "select * from auction_geo($1)", [EX.u])).rows[0];
+  eq(g.accuracy, "exact"); eq(g.lat, 3.4372); eq(g.address, "Calle 13 # 5-20"); eq(g.city, "Cali"); eq(g.department, "Valle del Cauca");
+});
+await ok("ubicación aproximada: el punto público queda a 1–3 km del real y NO muestra dirección", async () => {
+  const g = (await as(null, "select * from auction_geo($1)", [AP.u])).rows[0];
+  eq(g.accuracy, "approximate"); eq(g.address, null);
+  const d = km(3.4000, -76.5000, g.lat, g.lng);
+  if (d < 0.95 || d > 3.05) throw new Error("distancia " + d);
+  const g2 = (await as(null, "select * from auction_geo($1)", [AP.u])).rows[0];
+  eq(g2.lat, g.lat); // estable: recargar no permite promediar para descubrir el punto real
+});
+await ok("solo ciudad: se muestra el centro de la ciudad, nunca las coordenadas guardadas ni la dirección", async () => {
+  const g = (await as(null, "select * from auction_geo($1)", [CI.u])).rows[0];
+  eq(g.accuracy, "city"); eq(g.lat, 3.4516); eq(g.lng, -76.5320); eq(g.address, null);
+});
+await ok("el público no puede leer las coordenadas exactas ni el secreto de la tabla de activos", async () => {
+  eq((await as(null, "select * from asset_public")).rows.length >= 0, true);
+  const cols = (await root("select column_name from information_schema.columns where table_name='asset_public'")).rows.map((r) => r.column_name);
+  for (const c of ["lat", "lng", "geo_salt", "location_detail"]) if (cols.includes(c)) throw new Error("asset_public expone " + c);
+  eq((await as(B, "select id from assets where id=$1", [EX.a])).rows.length, 0); // otro usuario tampoco
+  eq((await as(A, "select lat from assets where id=$1", [EX.a])).rows[0].lat, 3.4372); // el dueño sí
+});
+await ok("map_auctions respeta el radio, ciudad y departamento", async () => {
+  const near = (await as(null, "select id from map_auctions(3.4372,-76.5225, 1)")).rows.map((r) => r.id);
+  eq(near.includes(EX.u), true);
+  const none = (await as(null, "select id from map_auctions(6.2442,-75.5812, 50)")).rows.map((r) => r.id);
+  eq(none.includes(EX.u), false); // Medellín está a ~340 km
+  const byCity = (await as(null, "select id from map_auctions(null,null,null,null,'cali')")).rows.map((r) => r.id);
+  eq(byCity.includes(AP.u) && byCity.includes(CI.u), true);
+  const byDept = (await as(null, "select id from map_auctions(null,null,null,'valle del cauca')")).rows.map((r) => r.id);
+  eq(byDept.includes(EX.u), true);
+  eq((await as(null, "select id from map_auctions(null,null,null,'antioquia')")).rows.map((r) => r.id).includes(EX.u), false);
+});
+await ok("el radio de map_auctions mide sobre el punto público: no revela el exacto de un activo aproximado", async () => {
+  const g = (await as(null, "select lat,lng from auction_geo($1)", [AP.u])).rows[0];
+  const hit = (await as(null, "select distance_km d from map_auctions($1,$2,0.05) where id=$3", [g.lat, g.lng, AP.u])).rows;
+  eq(hit.length, 1);
+  const real = (await as(null, "select id from map_auctions(3.4000,-76.5000,0.5) where id=$1", [AP.u])).rows;
+  eq(real.length, 0);
+});
+await ok("un activo sin ciudad de referencia ni coordenadas no aparece en el mapa", async () => {
+  const a = (await root(`insert into assets (owner_id,category,title,description,condition,location_city,status) values ('${A}','maquinaria-pesada','Sin lugar','descripcion larga ok','usado_bueno','Pueblo inventado','approved') returning id`)).rows[0].id;
+  eq((await as(null, "select * from asset_geo($1)", [a])).rows.length, 0);
+});
+await rejects("coordenadas fuera de Colombia no se aceptan", () => root("update assets set lat=40.4, lng=-3.7 where id=$1", [EX.a]), "assets_coords_chk");
+await rejects("latitud sin longitud no se acepta", () => root("update assets set lat=4.0 where id=$1 and lng is not null and false or id=$1", [CI.a].concat([])).then(() => root("update assets set lng=null where id=$1", [EX.a])), "assets_coords_chk");
+await ok("el vendedor actualiza la ubicación incluso con el activo aprobado y queda auditado sin coordenadas", async () => {
+  await as(A, "select set_asset_location($1,$2,3.5,-76.3,'approximate','Bodega norte')", [EX.a, CALI]);
+  const r = (await as(A, "select lat, location_privacy p, location_detail d from assets where id=$1", [EX.a])).rows[0];
+  eq(r.lat, 3.5); eq(r.p, "approximate"); eq(r.d, "Bodega norte");
+  const au = (await root("select details::text t from audit_logs where action='asset.location_updated' order by created_at desc limit 1")).rows[0].t;
+  if (au.includes("3.5") || au.includes("-76.3")) throw new Error("la auditoría contiene coordenadas: " + au);
+});
+await rejects("otro usuario no puede cambiar la ubicación de un activo ajeno", () => as(B, "select set_asset_location($1,$2,null,null,'city',null)", [EX.a, CALI]), "no encontrado");
+await rejects("aproximada o exacta exigen un punto en el mapa", () => as(A, "select set_asset_location($1,$2,null,null,'exact',null)", [EX.a, CALI]), "punto en el mapa");
+await rejects("el punto debe estar en Colombia", () => as(A, "select set_asset_location($1,$2,40.4,-3.7,'exact',null)", [EX.a, CALI]), "Colombia");
+await rejects("el anónimo no puede cambiar ubicaciones", () => as(null, "select set_asset_location($1,$2,null,null,'city',null)", [EX.a, CALI]), "");
+await ok("cambiar la ciudad actualiza la ciudad de las subastas vigentes", async () => {
+  await as(A, "select set_asset_location($1,$2,null,null,'city',null)", [EX.a, MED]);
+  eq((await root("select location_city c from auctions where id=$1", [EX.u])).rows[0].c, "Medellín");
+  eq((await as(null, "select * from auction_geo($1)", [EX.u])).rows[0].department, "Antioquia");
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);
