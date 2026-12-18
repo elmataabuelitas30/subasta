@@ -49,5 +49,7 @@ begin
   insert into public.bids (auction_id, bidder_id, amount, created_at)
   select x.id, comp, v.amt, now() - v.ago from public.auctions x, (values (20500000, interval '5 days'), (24000000, interval '4 days'), (26500000, interval '3 days')) v(amt, ago)
   where x.title = '[PRUEBA] Compresor de tornillo 75 kW (cerrada)';
+  -- Los disparadores fijan estado y precio al insertar: se corrige la subasta cerrada de prueba.
+  update public.auctions set status = 'ended', current_price = 26500000, bid_count = 3, leader_id = comp, winner_id = comp where title = '[PRUEBA] Compresor de tornillo 75 kW (cerrada)';
 end $$;
 select title, status, current_price from public.auctions where title like '[PRUEBA]%' order by created_at;

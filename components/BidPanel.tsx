@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Countdown, useNow } from "./Countdown";
@@ -11,6 +12,7 @@ type Live = Pick<Auction, "current_price" | "bid_count" | "ends_at" | "status" |
 type Me = { i_lead: boolean; i_won: boolean };
 
 export function BidPanel({ auction, userId, initialBids }: { auction: Auction; userId: string | null; initialBids: BidRow[] }) {
+  const router = useRouter();
   const [live, setLive] = useState<Live>(auction);
   const [me, setMe] = useState<Me>({ i_lead: false, i_won: false });
   const [bids, setBids] = useState<BidRow[]>(initialBids);
@@ -70,10 +72,10 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
     const sb = createClient();
     const ch = sb.channel(`auction-${auction.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "auction_live", filter: `auction_id=eq.${auction.id}` },
-        (p) => { setLive(p.new as Live); setFlash((n) => n + 1); refresh(); loadMax(); })
+        (p) => { setLive(p.new as Live); setFlash((n) => n + 1); refresh(); loadMax(); router.refresh(); /* actualiza también el historial de precios del servidor */ })
       .subscribe();
     return () => { sb.removeChannel(ch); };
-  }, [auction.id, refresh, loadMax]);
+  }, [auction.id, refresh, loadMax, router]);
 
   // Al llegar a 0: pedimos el cierre y leemos el resultado (no dependemos solo del cron).
   useEffect(() => {

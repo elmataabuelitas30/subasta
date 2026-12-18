@@ -40,12 +40,24 @@ export type Filters = {
 
 const sanitize = (q: string) => q.replace(/[%,()*\\]/g, " ").trim().slice(0, 60);
 
+/** Ids de activos aprobados cuya marca, modelo o título coincide con alguna palabra (la marca vive en la ficha del activo, no en el título de la subasta). */
+export async function assetIdsMatching(words: string[]): Promise<string[]> {
+  const ws = [...new Set(words.map(sanitize).filter((w) => w.length >= 3))].slice(0, 6);
+  if (!ws.length) return [];
+  const sb = await createClient();
+  const { data } = await sb.from("asset_public").select("id").or(ws.flatMap((w) => [`brand.ilike.%${w}%`, `model.ilike.%${w}%`, `title.ilike.%${w}%`]).join(",")).limit(200);
+  return ((data as { id: string }[]) ?? []).map((r) => r.id);
+}
+
 export async function searchAuctions(f: Filters): Promise<{ items: Auction[]; total: number }> {
   const sb = await createClient();
   let query = sb.from("auctions").select(AUCTION_COLS, { count: "exact" })
     .eq("status", "active").gt("ends_at", new Date().toISOString());
   const q = f.q ? sanitize(f.q) : "";
-  if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
+  if (q) {
+    const ids = await assetIdsMatching(q.split(/\s+/));
+    query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%${ids.length ? `,asset_id.in.(${ids.join(",")})` : ""}`);
+  }
   if (f.category) query = query.eq("category", f.category);
   if (f.min != null && !Number.isNaN(f.min)) query = query.gte("current_price", f.min);
   if (f.max != null && !Number.isNaN(f.max)) query = query.lte("current_price", f.max);

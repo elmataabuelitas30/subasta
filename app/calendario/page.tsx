@@ -31,7 +31,7 @@ export default async function Page() {
         <ol className="grid gap-8">
           {[...groups.values()].map((g) => (
             <li key={g[0].at.toISOString()}>
-              <h2 className="mb-2 text-sm font-semibold capitalize text-muted">{day(g[0].at)}</h2>
+              <h2 className="mb-2 text-sm font-semibold text-muted first-letter:uppercase">{day(g[0].at)}</h2>
               <ul className="divide-y divide-line rounded-xl border border-line">
                 {g.map((e) => (
                   <li key={e.kind + e.a.id}>

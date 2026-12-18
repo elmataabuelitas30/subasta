@@ -1,7 +1,7 @@
 "use server";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
-import { AUCTION_COLS } from "@/lib/queries";
+import { AUCTION_COLS, assetIdsMatching } from "@/lib/queries";
 import { aiRecommended } from "@/lib/ai";
 import { parseIntent } from "@/lib/assistant";
 import type { Auction } from "@/lib/types";
@@ -37,11 +37,14 @@ export async function askAssistant(message: string): Promise<Answer> {
     return { text: personalized ? "Estas son subastas activas elegidas según tus intereses autorizados (cada tarjeta indica el motivo)." : "Estas son subastas activas populares o próximas a cerrar. Si activas la personalización en «Privacidad y datos», las ajusto a tus intereses.", cards: rows.map((r) => toCard(r.a, r.reason)), links: personalized ? undefined : [{ href: "/panel/privacidad", label: "Activar personalización" }] };
   }
 
+  const assetIds = await assetIdsMatching([it.brand, ...it.terms].filter(Boolean) as string[]);
   const build = (strict: boolean, status: string[]) => {
     let q = sb.from("auctions").select(AUCTION_COLS).in("status", status);
     if (status.includes("active")) q = q.gt("ends_at", new Date().toISOString());
     if (strict) {
-      const ors = [it.brand, ...it.terms].filter(Boolean).flatMap((w) => { const s = sanitize(w as string); return s ? [`title.ilike.%${s}%`, `description.ilike.%${s}%`] : []; });
+      const words = [it.brand, ...it.terms].filter(Boolean) as string[];
+      const ors = words.flatMap((w) => { const s = sanitize(w); return s ? [`title.ilike.%${s}%`, `description.ilike.%${s}%`] : []; });
+      if (assetIds.length) ors.push(`asset_id.in.(${assetIds.join(",")})`);
       if (ors.length) q = q.or(ors.join(","));
     }
     if (it.category) q = q.eq("category", it.category);
