@@ -15,5 +15,5 @@ export function remaining(endsAt: string, now = Date.now()) {
 }
 
 export const STATUS_LABEL: Record<string, string> = {
-  scheduled: "Programada", active: "Activa", ended: "Finalizada", cancelled: "Cancelada", removed: "Retirada",
+  scheduled: "Programada", active: "Activa", ended: "Finalizada", pending_award: "Pendiente de adjudicación", cancelled: "Cancelada", removed: "Retirada",
 };

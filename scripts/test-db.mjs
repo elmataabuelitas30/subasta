@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -413,6 +413,168 @@ await ok("auditoría de la fase 2 completa e íntegra", async () => {
     if (!r.includes(a)) throw new Error("falta " + a);
   const h = (await root("select details::text d from audit_logs where action='inspection.completed'")).rows[0].d;
   if (!h.includes("bbbbbbbb")) throw new Error("el informe no quedó con su hash en la auditoría");
+  eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, null);
+});
+
+
+console.log("\nFase 3 · motor de subastas");
+await root("update platform_settings set require_asset_for_auction = false");
+await root("update profiles set suspended = false");
+const D = "00000000-0000-0000-0000-0000000000d1", E = "00000000-0000-0000-0000-0000000000e2";
+await root(`insert into auth.users (id,email,raw_user_meta_data) values ('${D}','d@x.co','{"full_name":"Diana"}'),('${E}','e@x.co','{"full_name":"Esteban"}')`);
+const mk = async (extra = "") => (await root("update bids set created_at = created_at - interval '5 minutes' where created_at > now() - interval '2 minutes'"), await root(`insert into auctions (seller_id,title,description,category,start_price,reserve_price,min_increment,starts_at,ends_at,current_price ${extra ? "," + extra.split("|")[0] : ""})
+  values ('${A}','Subasta motor','descripcion larga ok','otros',100,${extra.includes("noreserve") ? "null" : 500},10,now()-interval '1 hour',now()+interval '1 day',100 ${extra ? "," + extra.split("|")[1] : ""}) returning id`)).rows[0].id;
+const price = async (id) => (await root("select current_price::float8 p, leader_id l, bid_count n, status s, ends_at, extensions_count x from auctions where id=$1", [id])).rows[0];
+const AU = await mk();
+
+await rejects("la extensión debe estar entre 30 s y 30 min", () => root("update auctions set extension_seconds = 5 where id=$1", [AU]), "check");
+
+console.log("  · pujas automáticas");
+await ok("sin pujas, fijar un máximo puja el precio inicial por ti", async () => {
+  await as(B, "select set_auto_bid($1, 300)", [AU]);
+  const r = await price(AU); eq(r.l, B); eq(r.p, 100); eq(r.n, 1);
+  eq((await root("select is_auto from bids where auction_id=$1", [AU])).rows[0].is_auto, true);
+});
+await ok("una puja manual menor al máximo del líder es superada con el mínimo necesario", async () => {
+  await as(C, "select place_bid($1, 110)", [AU]);
+  const r = await price(AU); eq(r.l, B, "líder"); eq(r.p, 120, "precio");
+});
+await ok("otra puja manual más alta también; el sistema sube solo lo justo", async () => {
+  await as(C, "select place_bid($1, 200)", [AU]);
+  const r = await price(AU); eq(r.l, B); eq(r.p, 210);
+});
+await ok("si la puja manual supera el máximo, gana la manual", async () => {
+  await as(C, "select place_bid($1, 300)", [AU]);
+  const r = await price(AU); eq(r.l, C); eq(r.p, 300);
+});
+await ok("dos máximos: gana el mayor y paga el segundo + incremento", async () => {
+  await as(D, "select set_auto_bid($1, 500)", [AU]);
+  eq((await price(AU)).l, D);
+  await as(E, "select set_auto_bid($1, 400)", [AU]);
+  const r = await price(AU); eq(r.l, D, "líder"); eq(r.p, 410, "precio");
+});
+await ok("cada puja automática queda en el historial, anónima y marcada", async () => {
+  const r = (await as(null, "select is_auto, bidder_alias from bid_history where auction_id=$1", [AU])).rows;
+  if (!r.some((x) => x.is_auto) || !r.some((x) => !x.is_auto)) throw new Error("falta marca");
+  if (r.some((x) => /[DEBC]\d|Diana|Esteban/.test(x.bidder_alias) && !x.bidder_alias.startsWith("Postor"))) throw new Error("alias");
+});
+await ok("el máximo es privado: cada quien ve solo el suyo", async () => {
+  eq((await as(D, "select * from auto_bids where auction_id=$1", [AU])).rows.length, 1);
+  eq((await as(C, "select * from auto_bids where auction_id=$1", [AU])).rows.length, 0);
+});
+await ok("quien fue superado recibe aviso", async () => {
+  const r = (await as(E, "select type from notifications where user_id=$1 and auction_id=$2", [E, AU])).rows.map((x) => x.type);
+  if (!r.includes("outbid") && (await root("select 1 from notifications where user_id=$1 and type='outbid'", [E])).rows.length === 0) throw new Error("sin aviso");
+});
+await rejects("el líder no puede pujar contra sí mismo", () => as(D, "select place_bid($1, 450)", [AU]), "mejor postor");
+await rejects("el anónimo no ve máximos de nadie", () => as(null, "select * from auto_bids"), "permission denied");
+await rejects("el vendedor no puede fijar pujas automáticas", () => as(A, "select set_auto_bid($1, 900)", [AU]), "propia");
+await rejects("el máximo debe superar la puja mínima", () => as(B, "select set_auto_bid($1, 100)", [AU]), "al menos");
+await rejects("sin sesión no se puede fijar un máximo", () => as(null, "select set_auto_bid($1, 900)", [AU]), "permission denied");
+await ok("las pujas automáticas no cuentan para el límite de pujas por minuto", async () => {
+  eq((await root("select count(*) c from bids where auction_id=$1 and is_auto", [AU])).rows[0].c > 3, true);
+});
+await ok("se puede cancelar el máximo propio", async () => {
+  await as(E, "select cancel_auto_bid($1)", [AU]);
+  eq((await root("select count(*) c from auto_bids where auction_id=$1 and user_id=$2", [AU, E])).rows[0].c, 0);
+});
+await ok("tras cerrar, nadie sigue pujando automáticamente", async () => {
+  await root("update auctions set starts_at=now()-interval '3 days', ends_at=now()-interval '1 minute' where id=$1", [AU]);
+  await root("select tick_auctions()");
+  const before = (await price(AU)).n;
+  await root("select resolve_auto_bids($1)", [AU]);
+  eq((await price(AU)).n, before);
+});
+
+console.log("  · extensión configurable");
+await ok("extensión de 60 s: puja a 30 s del cierre lo lleva a ~60 s", async () => {
+  const id = await mk("extension_seconds|60");
+  await root("update auctions set ends_at = now() + interval '30 seconds' where id=$1", [id]);
+  await as(B, "select place_bid($1, 100)", [id]);
+  const r = await root("select extract(epoch from (ends_at - now())) s, extensions_count x from auctions where id=$1", [id]);
+  if (r.rows[0].s < 55 || r.rows[0].s > 61) throw new Error("segundos: " + r.rows[0].s);
+  eq(r.rows[0].x, 1);
+});
+await ok("extensión de 10 min: la misma puja lo lleva a ~10 min", async () => {
+  const id = await mk("extension_seconds|600");
+  await root("update auctions set ends_at = now() + interval '5 minutes' where id=$1", [id]);
+  await as(B, "select place_bid($1, 100)", [id]);
+  const r = await root("select extract(epoch from (ends_at - now())) s from auctions where id=$1", [id]);
+  if (r.rows[0].s < 590 || r.rows[0].s > 601) throw new Error("segundos: " + r.rows[0].s);
+});
+await ok("una puja lejos del cierre no extiende", async () => {
+  const id = await mk("extension_seconds|60");
+  await as(B, "select place_bid($1, 100)", [id]);
+  eq((await price(id)).x, 0);
+});
+await ok("tope de 50 extensiones (no se alarga indefinidamente)", async () => {
+  const id = await mk("extension_seconds|60");
+  await root("update auctions set extensions_count = 50, ends_at = now() + interval '20 seconds' where id=$1", [id]);
+  await as(B, "select place_bid($1, 100)", [id]);
+  const r = await root("select extract(epoch from (ends_at - now())) s from auctions where id=$1", [id]);
+  if (r.rows[0].s > 25) throw new Error("se extendió pese al tope");
+});
+
+console.log("  · adjudicación condicionada");
+const closeNow = (id) => root("update auctions set starts_at=now()-interval '3 days', ends_at=now()-interval '1 minute' where id=$1", [id]);
+const cond = async () => { const id = await mk("award_mode|'conditional'"); await as(B, "select place_bid($1, 150)", [id]); await as(C, "select place_bid($1, 200)", [id]); return id; };
+await ok("sin llegar al precio mínimo y en modo condicionado, queda pendiente de decisión", async () => {
+  var id = await cond(); await closeNow(id); await root("select tick_auctions()");
+  const r = await root("select status, award_deadline, winner_id from auctions where id=$1", [id]);
+  eq(r.rows[0].status, "pending_award"); eq(r.rows[0].winner_id, null);
+  eq((await root("select extract(epoch from (award_deadline - now()))/3600 h from auctions where id=$1", [id])).rows[0].h > 47, true);
+  eq((await as(A, "select type from notifications where user_id=$1 and auction_id=$2 and type='award_pending'", [A, id])).rows.length, 1);
+  eq((await as(C, "select type from notifications where user_id=$1 and auction_id=$2 and type='award_pending'", [C, id])).rows.length, 1);
+});
+await rejects("en espera nadie puede pujar", async () => {
+  const id = await cond(); await closeNow(id); await root("select tick_auctions()");
+  await as(D, "select place_bid($1, 900)", [id]);
+}, "ya no está disponible");
+await rejects("solo el vendedor decide", async () => {
+  const id = await cond(); await closeNow(id); await root("select tick_auctions()");
+  await as(C, "select award_decide($1, true)", [id]);
+}, "Solo el vendedor");
+await ok("el vendedor acepta: gana el mejor postor y se notifica a todos", async () => {
+  const id = await cond(); await closeNow(id); await root("select tick_auctions()");
+  await as(A, "select award_decide($1, true)", [id]);
+  const r = await root("select status, winner_id from auctions where id=$1", [id]);
+  eq(r.rows[0].status, "ended"); eq(r.rows[0].winner_id, C);
+  const t = async (u, ty) => (await root("select 1 from notifications where user_id=$1 and auction_id=$2 and type=$3", [u, id, ty])).rows.length;
+  eq(await t(C, "won"), 1); eq(await t(A, "sold"), 1); eq(await t(B, "lost"), 1);
+});
+await ok("el vendedor rechaza: sin ganador y todos reciben aviso", async () => {
+  const id = await cond(); await closeNow(id); await root("select tick_auctions()");
+  await as(A, "select award_decide($1, false)", [id]);
+  const r = await root("select status, winner_id from auctions where id=$1", [id]);
+  eq(r.rows[0].status, "ended"); eq(r.rows[0].winner_id, null);
+  const t = async (u, ty) => (await root("select 1 from notifications where user_id=$1 and auction_id=$2 and type=$3", [u, id, ty])).rows.length;
+  eq(await t(A, "unsold"), 1); eq(await t(B, "lost"), 1); eq(await t(C, "lost"), 1);
+});
+await ok("si el plazo vence sin respuesta, no hay venta", async () => {
+  const id = await cond(); await closeNow(id); await root("select tick_auctions()");
+  await root("update auctions set award_deadline = now() - interval '1 minute' where id=$1", [id]);
+  await root("select tick_auctions()");
+  const r = await root("select status, winner_id from auctions where id=$1", [id]);
+  eq(r.rows[0].status, "ended"); eq(r.rows[0].winner_id, null);
+});
+await rejects("pasado el plazo ya no se puede aceptar", async () => {
+  const id = await cond(); await closeNow(id); await root("select tick_auctions()");
+  await root("update auctions set award_deadline = now() - interval '1 minute' where id=$1", [id]);
+  await as(A, "select award_decide($1, true)", [id]);
+}, "plazo");
+await ok("en modo automático sin llegar al mínimo no hay venta (como antes)", async () => {
+  const id = await mk(); await as(B, "select place_bid($1, 150)", [id]); await closeNow(id); await root("select tick_auctions()");
+  eq((await root("select status from auctions where id=$1", [id])).rows[0].status, "ended");
+});
+await ok("al llegar al mínimo se adjudica solo, aun en modo condicionado", async () => {
+  const id = await mk("award_mode|'conditional'"); await as(B, "select place_bid($1, 500)", [id]); await closeNow(id); await root("select tick_auctions()");
+  const r = await root("select status, winner_id from auctions where id=$1", [id]);
+  eq(r.rows[0].status, "ended"); eq(r.rows[0].winner_id, B);
+});
+await ok("la fase 3 deja rastro completo en la auditoría y la cadena sigue íntegra", async () => {
+  const r = (await as(ADM, "select distinct action from audit_logs")).rows.map((x) => x.action);
+  for (const a of ["autobid.set", "auction.pending_award", "auction.award_accepted", "auction.award_rejected", "auction.won", "auction.unsold"])
+    if (!r.includes(a)) throw new Error("falta " + a);
   eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, null);
 });
 

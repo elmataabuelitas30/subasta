@@ -9,6 +9,7 @@ export type NewAuction = {
   title: string; description: string; category: string; images: string[];
   start_price: number; reserve_price: number | null; min_increment: number;
   starts_at: string; ends_at: string; asset_id?: string | null;
+  extension_seconds?: number; award_mode?: "automatic" | "conditional";
 };
 
 export async function createAuction(input: NewAuction): Promise<ActionResult> {
@@ -26,6 +27,8 @@ export async function createAuction(input: NewAuction): Promise<ActionResult> {
   const s = new Date(input.starts_at), e = new Date(input.ends_at);
   if (Number.isNaN(+s) || Number.isNaN(+e)) return { error: "Revisa las fechas." };
   if (e <= s) return { error: "La fecha de fin debe ser posterior al inicio." };
+  const ext = input.extension_seconds ?? 120;
+  if (!(ext >= 30 && ext <= 1800)) return { error: "La extensión debe estar entre 30 segundos y 30 minutos." };
   if (input.images.length === 0) return { error: "Sube al menos una fotografía." };
   // Solo aceptamos imágenes de nuestro propio bucket y de la carpeta del usuario.
   const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/auction-images/${u.user.id}/`;
@@ -35,6 +38,7 @@ export async function createAuction(input: NewAuction): Promise<ActionResult> {
     seller_id: u.user.id, title, description, category: input.category, images: input.images,
     start_price: input.start_price, reserve_price: input.reserve_price, min_increment: input.min_increment,
     starts_at: s.toISOString(), ends_at: e.toISOString(), current_price: input.start_price, asset_id: input.asset_id ?? null,
+    extension_seconds: ext, award_mode: input.award_mode === "conditional" ? "conditional" : "automatic",
   }).select("id").single();
   if (error) return { error: error.message.includes("row-level security") ? "Tu cuenta no puede publicar (suspendida o sin sesión)." : error.message };
   revalidatePath("/");

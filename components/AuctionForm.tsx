@@ -27,6 +27,7 @@ export function AuctionForm({ userId, categories, asset }: { userId: string; cat
         title: asset?.title ?? String(f.get("title") ?? ""), description: asset?.description ?? String(f.get("description") ?? ""),
         category: asset?.category ?? String(f.get("category") ?? ""), images, asset_id: asset?.id ?? null,
         start_price: num("start_price"), reserve_price: reserve ? num("reserve") : null, min_increment: num("min_increment"),
+        extension_seconds: Number(f.get("extension_seconds") ?? 120), award_mode: String(f.get("award_mode") ?? "automatic") === "conditional" ? "conditional" : "automatic",
         starts_at: new Date(startsRaw || Date.now()).toISOString(),
         ends_at: new Date(String(f.get("ends_at") ?? "")).toISOString(),
       });
@@ -69,7 +70,21 @@ export function AuctionForm({ userId, categories, asset }: { userId: string; cat
         <h2 className="text-lg font-bold sm:col-span-2">Fechas</h2>
         <div><label className="label" htmlFor="starts_at">Inicio</label><input id="starts_at" name="starts_at" type="datetime-local" className="field" defaultValue={local(now)} required /></div>
         <div><label className="label" htmlFor="ends_at">Finalización</label><input id="ends_at" name="ends_at" type="datetime-local" className="field" defaultValue={local(new Date(now.getTime() + 3 * 86400e3))} required /></div>
-        <p className="text-xs text-muted sm:col-span-2">Duración entre 5 minutos y 30 días. Si alguien puja en los últimos 2 minutos, el cierre se extiende 2 minutos.</p>
+        <p className="text-xs text-muted sm:col-span-2">Duración entre 5 minutos y 30 días.</p>
+      </section>
+      <section className="card grid gap-5 p-6 sm:grid-cols-2">
+        <h2 className="text-lg font-bold sm:col-span-2">Reglas de cierre</h2>
+        <div><label className="label" htmlFor="extension_seconds">Extensión por puja de último momento</label>
+          <select id="extension_seconds" name="extension_seconds" className="field" defaultValue="120">
+            {([[30, "30 segundos"], [60, "1 minuto"], [120, "2 minutos"], [300, "5 minutos"], [600, "10 minutos"], [1800, "30 minutos"]] as [number, string][]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <p className="mt-1 text-xs text-muted">Si alguien puja dentro de este margen antes del cierre, el cierre se extiende ese mismo tiempo (máximo 50 veces).</p></div>
+        <div><label className="label" htmlFor="award_mode">Si no se alcanza el precio de reserva</label>
+          <select id="award_mode" name="award_mode" className="field" defaultValue="automatic">
+            <option value="automatic">No hay venta</option>
+            <option value="conditional">Decido yo si acepto la mejor oferta (48 horas)</option>
+          </select>
+          <p className="mt-1 text-xs text-muted">Solo aplica si definiste un precio de reserva.</p></div>
       </section>
       <button className="btn-primary justify-self-start" disabled={pending} type="submit">{pending ? "Publicando…" : "Publicar subasta"}</button>
     </form>

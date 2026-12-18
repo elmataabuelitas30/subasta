@@ -6,7 +6,7 @@ import { Countdown, useNow } from "./Countdown";
 import { dateTime, money } from "@/lib/format";
 import type { Auction, BidRow } from "@/lib/types";
 
-type Live = Pick<Auction, "current_price" | "bid_count" | "ends_at" | "status" | "leader_id" | "winner_id">;
+type Live = Pick<Auction, "current_price" | "bid_count" | "ends_at" | "status" | "leader_id" | "winner_id" | "award_deadline">;
 
 export function BidPanel({ auction, userId, initialBids }: { auction: Auction; userId: string | null; initialBids: BidRow[] }) {
   const [live, setLive] = useState<Live>(auction);
@@ -16,6 +16,10 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
   const [okMsg, setOkMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState(0);
+  const [myMax, setMyMax] = useState<number | null>(null);
+  const [maxInput, setMaxInput] = useState("");
+  const [autoMsg, setAutoMsg] = useState<{ e?: string; ok?: string }>({});
+  const [decMsg, setDecMsg] = useState("");
 
   const isSeller = userId === auction.seller_id;
   const min = live.bid_count === 0 ? auction.start_price : Number(live.current_price) + Number(auction.min_increment);
@@ -26,22 +30,36 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
   const refresh = useCallback(async () => {
     const sb = createClient();
     const [{ data: a }, { data: b }] = await Promise.all([
-      sb.from("auctions").select("current_price,bid_count,ends_at,status,leader_id,winner_id").eq("id", auction.id).single(),
+      sb.from("auctions").select("current_price,bid_count,ends_at,status,leader_id,winner_id,award_deadline").eq("id", auction.id).single(),
       sb.from("bid_history").select("*").eq("auction_id", auction.id).order("amount", { ascending: false }).limit(30),
     ]);
     if (a) setLive(a as Live);
     if (b) setBids(b as BidRow[]);
   }, [auction.id]);
 
+  // Mi puja automática (solo yo puedo verla).
+  const loadMax = useCallback(async () => {
+    if (!userId) return;
+    const { data } = await createClient().from("auto_bids").select("max_amount").eq("auction_id", auction.id).maybeSingle();
+    setMyMax(data ? Number(data.max_amount) : null);
+  }, [auction.id, userId]);
+  useEffect(() => {
+    if (!userId) return;
+    let on = true;
+    createClient().from("auto_bids").select("max_amount").eq("auction_id", auction.id).maybeSingle()
+      .then(({ data }) => { if (on) setMyMax(data ? Number(data.max_amount) : null); });
+    return () => { on = false; };
+  }, [auction.id, userId]);
+
   // Tiempo real: cualquier puja o cambio de estado actualiza a todos los participantes.
   useEffect(() => {
     const sb = createClient();
     const ch = sb.channel(`auction-${auction.id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "auctions", filter: `id=eq.${auction.id}` },
-        (p) => { setLive(p.new as Live); setFlash((n) => n + 1); refresh(); })
+        (p) => { setLive(p.new as Live); setFlash((n) => n + 1); refresh(); loadMax(); })
       .subscribe();
     return () => { sb.removeChannel(ch); };
-  }, [auction.id, refresh]);
+  }, [auction.id, refresh, loadMax]);
 
   // Al llegar a 0: pedimos el cierre y leemos el resultado (no dependemos solo del cron).
   useEffect(() => {
@@ -60,11 +78,37 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
     const { error } = await createClient().rpc("place_bid", { p_auction: auction.id, p_amount: value });
     setBusy(false);
     if (error) { setErr(error.message); refresh(); return; }
-    setOkMsg(`¡Puja de ${money(value)} registrada! Vas ganando.`);
+    setOkMsg(`Puja de ${money(value)} registrada.`);
     setAmount("");
     refresh();
   }
 
+  async function saveAuto(e: React.FormEvent) {
+    e.preventDefault();
+    setAutoMsg({});
+    const v = Number(maxInput.replace(/[^\d.]/g, ""));
+    if (!(v > 0)) return setAutoMsg({ e: "Escribe el máximo que estás dispuesto a pagar." });
+    setBusy(true);
+    const { data, error } = await createClient().rpc("set_auto_bid", { p_auction: auction.id, p_max: v });
+    setBusy(false);
+    if (error) { setAutoMsg({ e: error.message }); return; }
+    setAutoMsg({ ok: data?.you_lead ? "Puja automática activa. Vas ganando." : "Puja automática activa, pero otro postor tiene un máximo mayor." });
+    setMaxInput(""); await loadMax(); refresh();
+  }
+  async function cancelAuto() {
+    setAutoMsg({});
+    const { error } = await createClient().rpc("cancel_auto_bid", { p_auction: auction.id });
+    if (error) return setAutoMsg({ e: error.message });
+    setMyMax(null); setAutoMsg({ ok: "Puja automática cancelada. Tus pujas ya hechas siguen vigentes." });
+  }
+  async function decide(accept: boolean) {
+    if (!confirm(accept ? `¿Aceptar la oferta de ${money(live.current_price)}? Quedará adjudicada al mejor postor.` : "¿Rechazar la oferta? La subasta terminará sin venta.")) return;
+    setDecMsg("");
+    const { error } = await createClient().rpc("award_decide", { p_auction: auction.id, p_accept: accept });
+    if (error) setDecMsg(error.message); else refresh();
+  }
+
+  const pendingAward = live.status === "pending_award";
   const ended = !open;
   const won = ended && !!userId && live.winner_id === userId;
 
@@ -79,13 +123,24 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
           </div>
           <div className="text-right">
             <div className="text-sm text-muted">{ended ? "Estado" : "Termina en"}</div>
-            {ended ? <div className="text-2xl font-bold">Finalizada</div> : <Countdown endsAt={live.ends_at} className="text-2xl font-bold" />}
+            {ended ? <div className="text-2xl font-bold">{pendingAward ? "En adjudicación" : "Finalizada"}</div> : <Countdown endsAt={live.ends_at} className="text-2xl font-bold" />}
             <div className="mt-1 text-xs text-muted">{dateTime(live.ends_at)}</div>
           </div>
         </div>
 
         <div className="mt-5 border-t border-line pt-5">
-          {won ? (
+          {pendingAward ? (
+            isSeller ? (
+              <div className="grid gap-3">
+                <p className="rounded-lg bg-brand-soft px-4 py-3 text-sm font-semibold text-brand">
+                  La mejor oferta ({money(live.current_price)}) no alcanzó tu precio mínimo. Decide antes del {live.award_deadline ? dateTime(live.award_deadline) : "plazo"}; si no respondes, no habrá venta.</p>
+                <div className="flex gap-2"><button className="btn-primary flex-1" onClick={() => decide(true)}>Aceptar oferta</button><button className="btn-danger flex-1" onClick={() => decide(false)}>Rechazar</button></div>
+                {decMsg && <p role="alert" className="text-sm font-medium text-hot">{decMsg}</p>}
+              </div>
+            ) : iLead ? (
+              <p className="rounded-lg bg-brand-soft px-4 py-3 text-sm font-semibold text-brand">Tu oferta es la mejor, pero está pendiente de la aprobación del vendedor. Te avisaremos su decisión.</p>
+            ) : <p className="text-sm text-muted">La subasta cerró y el vendedor está decidiendo sobre la mejor oferta.</p>
+          ) : won ? (
             <p className="rounded-lg bg-green-50 px-4 py-3 font-semibold text-ok">¡Ganaste esta subasta! El vendedor se pondrá en contacto contigo.</p>
           ) : ended ? (
             <p className="text-sm text-muted">{live.winner_id ? "Esta subasta ya tiene ganador." : "Esta subasta terminó sin venta."}</p>
@@ -107,6 +162,20 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
               <p className="text-xs text-muted">Las pujas son vinculantes y no se pueden retirar.</p>
             </form>
           )}
+          {open && !!userId && !isSeller && (
+            <form onSubmit={saveAuto} className="mt-5 grid gap-2 border-t border-line pt-5" noValidate>
+              <label htmlFor="automax" className="label !mb-0">Puja automática: tu máximo</label>
+              <p className="text-xs text-muted">Pujamos por ti lo mínimo necesario, hasta tu máximo. Nadie ve tu máximo.</p>
+              {myMax != null && <p className="text-sm font-semibold text-brand">Tu máximo actual: {money(myMax)}{iLead ? " · vas ganando" : ""}</p>}
+              <div className="flex gap-2">
+                <input id="automax" inputMode="numeric" className="field" placeholder="Ej. 5000000" value={maxInput} onChange={(e) => setMaxInput(e.target.value)} />
+                <button className="btn-ghost shrink-0" disabled={busy} type="submit">{myMax != null ? "Cambiar" : "Activar"}</button>
+              </div>
+              {myMax != null && <button type="button" className="text-left text-sm text-hot hover:underline" onClick={cancelAuto}>Cancelar mi puja automática</button>}
+              {autoMsg.e && <p role="alert" className="text-sm font-medium text-hot">{autoMsg.e}</p>}
+              {autoMsg.ok && <p role="status" className="text-sm font-medium text-ok">{autoMsg.ok}</p>}
+            </form>
+          )}
         </div>
       </div>
 
@@ -116,7 +185,7 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
           <ul className="mt-3 divide-y divide-line">
             {bids.map((b, i) => (
               <li key={b.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span className={b.is_mine ? "font-semibold text-brand" : ""}>{b.is_mine ? "Tú" : b.bidder_alias}{i === 0 && " · va ganando"}</span>
+                <span className={b.is_mine ? "font-semibold text-brand" : ""}>{b.is_mine ? "Tú" : b.bidder_alias}{b.is_auto && " · automática"}{i === 0 && " · va ganando"}</span>
                 <span className="text-muted">{dateTime(b.created_at)}</span>
                 <span className="font-semibold">{money(b.amount)}</span>
               </li>

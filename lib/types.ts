@@ -1,4 +1,4 @@
-export type AuctionStatus = "scheduled" | "active" | "ended" | "cancelled" | "removed";
+export type AuctionStatus = "scheduled" | "active" | "ended" | "cancelled" | "removed" | "pending_award";
 
 export type Auction = {
   id: string;
@@ -20,6 +20,9 @@ export type Auction = {
   views: number;
   reported_count: number;
   asset_id?: string | null;
+  extension_seconds: number;
+  award_mode: "automatic" | "conditional";
+  award_deadline: string | null;
   created_at: string;
 };
 
@@ -60,7 +63,7 @@ export type Profile = {
   created_at: string;
 };
 
-export type BidRow = { id: string; auction_id: string; amount: number; created_at: string; bidder_alias: string; is_mine: boolean };
+export type BidRow = { id: string; auction_id: string; amount: number; created_at: string; bidder_alias: string; is_mine: boolean; is_auto?: boolean };
 
 export type Notification = {
   id: string; user_id: string; type: string; title: string; body: string;
