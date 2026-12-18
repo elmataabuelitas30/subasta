@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { SetupNotice } from "@/components/SetupNotice";
 import { CookieConsent } from "@/components/CookieConsent";
 import { ThemeScript } from "@/components/ThemeScript";
+import { ThemeWatcher } from "@/components/ThemeControls";
 import { createClient } from "@/lib/supabase/server";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <head><ThemeScript dbPref={dbPref} /></head>
       <body className="flex min-h-full flex-col">
+        <ThemeWatcher />
         {configured ? (
           <>
             <Navbar />

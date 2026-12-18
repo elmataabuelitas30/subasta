@@ -31,7 +31,7 @@ export function ThemeToggle({ loggedIn }: { loggedIn: boolean }) {
   );
 }
 
-const OPTIONS: [ThemePref, string, string][] = [["light", "Modo claro", "Fondos blancos y textos oscuros."], ["dark", "Modo oscuro", "Fondos gris oscuro, cómodo de noche."], ["system", "Automático", "Sigue la configuración de tu dispositivo."]];
+const OPTIONS: [ThemePref, string, string][] = [["system", "Automático (predeterminado)", "Sigue la configuración de tu dispositivo y cambia solo con ella."], ["light", "Modo claro", "Fondos blancos y textos oscuros."], ["dark", "Modo oscuro", "Fondos gris oscuro, cómodo de noche."]];
 
 /** Sección «Apariencia» del perfil. */
 export function AppearanceSettings({ loggedIn, saved }: { loggedIn: boolean; saved?: ThemePref | null }) {
@@ -42,7 +42,7 @@ export function AppearanceSettings({ loggedIn, saved }: { loggedIn: boolean; sav
   return (
     <section className="card p-5">
       <h2 className="font-semibold">Apariencia</h2>
-      <p className="mb-3 mt-1 text-sm text-muted">Elige cómo quieres ver INGESERVE. El cambio es inmediato y {loggedIn ? "se guarda en tu cuenta para tus próximos ingresos." : "se recuerda en este dispositivo."}</p>
+      <p className="mb-3 mt-1 text-sm text-muted">Elige cómo quieres ver INGESERVE. Si no eliges nada, se usa «Automático». Si eliges claro u oscuro, se respeta aunque tu dispositivo cambie. El cambio es inmediato y {loggedIn ? "se guarda en tu cuenta para tus próximos ingresos." : "se recuerda en este dispositivo."}</p>
       <div role="radiogroup" aria-label="Apariencia" className="grid gap-3 sm:grid-cols-3">
         {OPTIONS.map(([v, label, hint]) => (
           <label key={v} className={`cursor-pointer rounded-xl border p-4 text-sm transition ${current === v ? "border-brand bg-brand-soft" : "border-line hover:border-ink/30"}`}>
@@ -55,4 +55,15 @@ export function AppearanceSettings({ loggedIn, saved }: { loggedIn: boolean; sav
       <p role="status" className="mt-3 min-h-5 text-sm text-muted">{msg}</p>
     </section>
   );
+}
+
+/** Mantiene el tema al día sin recargar: si la preferencia es «Automático» y el dispositivo cambia de claro a oscuro (o al revés), se actualiza al instante. */
+export function ThemeWatcher() {
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSys = () => { if (readPref() === "system") applyTheme("system", true); };
+    mq.addEventListener("change", onSys);
+    return () => mq.removeEventListener("change", onSys);
+  }, []);
+  return null;
 }
