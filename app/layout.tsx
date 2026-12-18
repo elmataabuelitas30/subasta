@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { SetupNotice } from "@/components/SetupNotice";
 import { CookieConsent } from "@/components/CookieConsent";
+import { CompareBar } from "@/components/CompareControls";
 import { ThemeScript } from "@/components/ThemeScript";
 import { ThemeWatcher } from "@/components/ThemeControls";
 import { createClient } from "@/lib/supabase/server";
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main className="flex-1">{children}</main>
             <Footer />
             <CookieConsent />
+            <CompareBar />
           </>
         ) : (
           <SetupNotice />

@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -966,6 +966,41 @@ await rejects("una ruta inventada no se acepta como respaldo del compromiso", as
   const buyer = (await root("select buyer_id from orders where id=$1", [O.id])).rows[0].buyer_id;
   await as(buyer, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now(),null)", [O.id, D.id, "a".repeat(64), `${O.id}/cualquiera.pdf`]);
 }, "Ruta del PDF inválida");
+
+console.log("\nOportunidades: visitas, consultas, similares, perfil de vendedor");
+let VAUC;
+await ok("subasta de prueba para visitas y consultas", async () => { VAUC = await mk(); eq(!!VAUC, true); });
+await ok("visita: se solicita, el vendedor la ve y la confirma; un tercero no la ve", async () => {
+  const vid = (await as(B, "select request_visit($1, now() + interval '3 days', 'Quiero ver el equipo') v", [VAUC])).rows[0].v;
+  eq((await as(A, "select count(*)::int n from visit_requests where id=$1", [vid])).rows[0].n, 1);
+  eq((await as(C, "select count(*)::int n from visit_requests where id=$1", [vid])).rows[0].n, 0);
+  await as(A, "select respond_visit($1,'confirmed','Te espero')", [vid]);
+  eq((await root("select status from visit_requests where id=$1", [vid])).rows[0].status, "confirmed");
+  eq((await root("select count(*)::int n from notifications where user_id=$1 and type='visit'", [B])).rows[0].n >= 1, true);
+});
+await rejects("el vendedor no agenda visita a su propia subasta", () => as(A, "select request_visit($1, now() + interval '3 days', null)", [VAUC]), "propia");
+await rejects("la fecha de visita debe ser futura y dentro de 60 días", () => as(B, "select request_visit($1, now() + interval '90 days', null)", [VAUC]), "fecha");
+await rejects("solo el vendedor responde una visita", async () => {
+  const vid = (await as(C, "select request_visit($1, now() + interval '4 days', null) v", [VAUC])).rows[0].v;
+  await as(B, "select respond_visit($1,'confirmed',null)", [vid]);
+}, "no encontrada");
+await ok("consulta al vendedor: se pregunta, solo vendedor y autor la ven, el vendedor responde", async () => {
+  const q = (await as(B, "select ask_seller($1, 'Incluye transporte del equipo?') q", [VAUC])).rows[0].q;
+  eq((await as(A, "select count(*)::int n from seller_inquiries where id=$1", [q])).rows[0].n, 1);
+  eq((await as(C, "select count(*)::int n from seller_inquiries where id=$1", [q])).rows[0].n, 0);
+  await as(A, "select reply_inquiry($1, 'No incluye transporte')", [q]);
+  eq((await as(B, "select reply from seller_inquiries where id=$1", [q])).rows[0].reply, "No incluye transporte");
+});
+await rejects("el anónimo no puede consultar ni agendar", () => as(null, "select ask_seller($1, 'hola, consulta')", [VAUC]), "");
+await ok("similares, referencia de precios, costos y perfil público son de solo lectura y no filtran reserva", async () => {
+  const sim = (await as(null, "select * from similar_auctions($1, 4)", [VAUC])).rows;
+  eq(Object.keys(sim[0] ?? { auction_id: 1, reason: 1 }).sort().join(), "auction_id,reason");
+  eq((await as(null, "select * from category_price_stats('otros')")).rows.length, 1);
+  eq(typeof (await as(null, "select public_costs() c")).rows[0], "object");
+  const pp = (await as(null, "select seller_public_profile($1) p", [A])).rows[0].p;
+  eq(pp.id, A); eq(Object.keys(pp).includes("email"), false); eq(Object.keys(pp).includes("document_number"), false);
+  eq((await as(null, "select seller_public_profile($1) p", [C])).rows[0].p, null); // quien nunca publicó no tiene perfil público
+});
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);
 process.exit(fail ? 1 : 0);

@@ -8,7 +8,14 @@ import { FollowButton, ReportButton, ViewTracker } from "@/components/AuctionAct
 import { Gallery } from "@/components/Gallery";
 import { dateTime, money, STATUS_LABEL } from "@/lib/format";
 import { CONDITION_LABEL, INSPECTION_RESULT } from "@/lib/legal";
-import type { BidRow } from "@/lib/types";
+import type { Auction, BidRow } from "@/lib/types";
+import { AUCTION_COLS } from "@/lib/queries";
+import { CompareToggle } from "@/components/CompareControls";
+import { ShareButton } from "@/components/ShareButton";
+import { CostCalculator } from "@/components/CostCalculator";
+import { PriceHistory } from "@/components/PriceHistory";
+import { InquiryForm, VisitForm } from "@/components/ContactForms";
+import { AuctionGrid } from "@/components/AuctionCard";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -35,6 +42,18 @@ export default async function Page({ params }: Props) {
     userId ? sb.from("follows").select("auction_id").eq("auction_id", id).eq("user_id", userId) : Promise.resolve({ data: [] }),
   ]);
   const cat = cats.find((c) => c.slug === a.category);
+  const [{ data: costs }, { data: stats }, { data: sim }, { data: sp }, { data: allBids }] = await Promise.all([
+    sb.rpc("public_costs"),
+    sb.rpc("category_price_stats", { p_category: a.category }),
+    sb.rpc("similar_auctions", { p_id: a.id, p_limit: 4 }),
+    sb.rpc("seller_public_profile", { p_seller: a.seller_id }),
+    sb.from("bid_history").select("amount, created_at").eq("auction_id", id).order("created_at", { ascending: true }).limit(200),
+  ]);
+  const market = ((stats as { n: number; min_price: number; avg_price: number; max_price: number }[] | null) ?? [])[0];
+  const simRows = (sim as { auction_id: string; reason: string }[] | null) ?? [];
+  const { data: simAuctions } = simRows.length ? await sb.from("auctions").select(AUCTION_COLS).in("id", simRows.map((r) => r.auction_id)) : { data: [] };
+  const simOrdered = simRows.map((r) => ((simAuctions as unknown as Auction[]) ?? []).find((x) => x.id === r.auction_id)).filter(Boolean) as Auction[];
+  const sellerVerified = !!(sp as { verified?: boolean } | null)?.verified;
   const { data: asset } = a.asset_id ? await sb.from("asset_public").select("*").eq("id", a.asset_id).maybeSingle() : { data: null };
 
   return (
@@ -49,6 +68,13 @@ export default async function Page({ params }: Props) {
           <section>
             <h2 className="text-lg font-bold">Descripción</h2>
             <p className="mt-2 whitespace-pre-line leading-relaxed text-muted">{a.description}</p>
+          </section>
+          <section>
+            <h2 className="text-lg font-bold">Historial de precios</h2>
+            <div className="card mt-2 p-5">
+              <PriceHistory start={Number(a.start_price)} points={((allBids as { amount: number; created_at: string }[]) ?? []).map((b) => ({ amount: Number(b.amount), at: b.created_at }))} />
+              {market && market.n > 0 && <p className="mt-3 border-t border-line pt-3 text-sm text-muted">Referencia en INGESERVE: {market.n} {market.n === 1 ? "subasta cerrada" : "subastas cerradas"} en esta categoría con precios entre <strong className="text-ink">{money(market.min_price)}</strong> y <strong className="text-ink">{money(market.max_price)}</strong> (promedio {money(market.avg_price)}).</p>}
+            </div>
           </section>
           {asset && (
             <section>
@@ -71,7 +97,7 @@ export default async function Page({ params }: Props) {
             <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand">{STATUS_LABEL[a.status]}</span>
             <h1 className="mt-3 text-3xl font-bold leading-tight">{a.title}</h1>
             <p className="mt-2 text-sm text-muted">
-              Vendedor: <strong className="text-ink">{seller?.full_name ?? "—"}</strong> · {a.views} visitas
+              Vendedor: <Link href={`/vendedor/${a.seller_id}`} className="font-semibold text-ink hover:text-brand">{seller?.full_name ?? "—"}</Link>{sellerVerified && <span className="ml-1.5 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-ok">Verificado</span>} · {a.views} visitas
             </p>
           </div>
           <BidPanel auction={a} userId={userId} initialBids={(bids as BidRow[]) ?? []} />
@@ -82,9 +108,24 @@ export default async function Page({ params }: Props) {
             <div className="flex justify-between"><span className="text-muted">Inicio</span><span className="font-semibold">{dateTime(a.starts_at)}</span></div>
           </div>
           {userId !== a.seller_id && <FollowButton auctionId={a.id} initial={!!fol?.length} loggedIn={!!userId} />}
+          <div className="grid grid-cols-2 gap-2"><CompareToggle id={a.id} /><ShareButton title={a.title} /></div>
+          <details className="card group p-4 text-sm"><summary className="cursor-pointer font-semibold">Calcular costo de adquisición</summary><div className="mt-3"><CostCalculator base={Number(a.current_price) + (a.bid_count > 0 ? Number(a.min_increment) : 0)} costs={costs as never} /></div></details>
+          {userId !== a.seller_id && ["active", "scheduled"].includes(a.status) && (
+            userId ? (
+              <details className="card p-4 text-sm"><summary className="cursor-pointer font-semibold">Preguntar al vendedor o agendar visita</summary>
+                <div className="mt-4 grid gap-6"><InquiryForm auctionId={a.id} />{a.status === "active" && <div className="border-t border-line pt-5"><p className="mb-3 font-medium">Agendar visita de inspección</p><VisitForm auctionId={a.id} /></div>}</div>
+              </details>
+            ) : <p className="text-sm text-muted"><Link href={`/login?next=/subasta/${a.id}`} className="font-medium text-brand underline">Inicia sesión</Link> para preguntar al vendedor o agendar una visita.</p>
+          )}
           {userId !== a.seller_id && <ReportButton auctionId={a.id} loggedIn={!!userId} />}
         </aside>
       </div>
+      {simOrdered.length > 0 && (
+        <section className="mt-12">
+          <h2 className="mb-4 text-lg font-bold">Equipos similares</h2>
+          <AuctionGrid items={simOrdered} />
+        </section>
+      )}
     </div>
   );
 }

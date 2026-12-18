@@ -84,7 +84,7 @@ export default async function Home() {
       )}
 
       {user && recs.items.length > 0 && (
-        <Section eyebrow={recs.personalized ? "Según tus intereses" : "Para ti"} title="Recomendado para ti" href="/asistente">
+        <Section eyebrow={recs.personalized ? "Según tus intereses" : "Para ti"} title="Oportunidades para ti" href="/oportunidades">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {recs.items.map(({ a, reason }) => <div key={a.id}><AuctionCard a={a} categoryName={names[a.category]} /><p className="mt-2 text-xs font-medium text-brand">{reason}</p></div>)}
           </div>
