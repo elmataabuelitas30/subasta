@@ -59,7 +59,7 @@ export default async function Page() {
           <thead className="border-b border-line bg-surface text-xs text-muted"><tr>{["Documento", "Versión", "Tu aceptación", ""].map((h) => <th key={h} className="p-3 font-medium">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-line">
             {LEGAL_DOCS.map((d) => {
-              const kinds = d.slug === "privacidad" ? ["privacidad", "autorizacion_datos"] : d.slug === "condiciones" ? ["terminos"] : [];
+              const kinds = d.slug === "privacidad" ? ["privacidad", "autorizacion_datos"] : [];
               const c = (consents ?? []).find((x) => kinds.includes(x.kind));
               return (
                 <tr key={d.slug}>
