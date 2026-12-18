@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { signIn, signUp, forgotPassword, resetPassword, type FormState } from "@/app/actions/auth";
 
 function Msg({ s }: { s: FormState }) {
@@ -16,13 +16,27 @@ function F({ id, label, ...p }: { id: string; label: string } & React.InputHTMLA
   return <div><label className="label" htmlFor={id}>{label}</label><input id={id} name={id} className="field" {...p} /></div>;
 }
 
+function P({ id, label, ...p }: { id: string; label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input id={id} name={id} className="field pr-24" {...p} type={show ? "text" : "password"} />
+        <button type="button" onClick={() => setShow(!show)} aria-pressed={show} aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
+          className="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-brand hover:underline">{show ? "Ocultar" : "Mostrar"}</button>
+      </div>
+    </div>
+  );
+}
+
 export function LoginForm({ next }: { next?: string }) {
   const [s, action, pending] = useActionState(signIn, undefined);
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
       <F id="email" label="Correo electrónico" type="email" autoComplete="email" required />
-      <F id="password" label="Contraseña" type="password" autoComplete="current-password" required />
+      <P id="password" label="Contraseña" autoComplete="current-password" required />
       <Msg s={s} />
       <Submit pending={pending}>Ingresar</Submit>
       <Link href="/recuperar" className="text-center text-sm font-semibold text-brand hover:underline">Olvidé mi contraseña</Link>
@@ -41,9 +55,9 @@ export function RegisterForm() {
         <F id="phone" label="Teléfono (opcional)" type="tel" autoComplete="tel" />
         <F id="city" label="Ciudad (opcional)" autoComplete="address-level2" />
       </div>
-      <F id="password" label="Contraseña" type="password" autoComplete="new-password" required minLength={8} aria-describedby="pw-hint" />
+      <P id="password" label="Contraseña" autoComplete="new-password" required minLength={8} aria-describedby="pw-hint" />
       <p id="pw-hint" className="-mt-2 text-xs text-muted">Mínimo 8 caracteres, con letras y números.</p>
-      <F id="confirm" label="Confirmar contraseña" type="password" autoComplete="new-password" required minLength={8} />
+      <P id="confirm" label="Confirmar contraseña" autoComplete="new-password" required minLength={8} />
       <Msg s={s} />
       <Submit pending={pending}>Crear mi cuenta</Submit>
     </form>
@@ -65,8 +79,8 @@ export function ResetForm() {
   const [s, action, pending] = useActionState(resetPassword, undefined);
   return (
     <form action={action} className="grid gap-4">
-      <F id="password" label="Nueva contraseña" type="password" autoComplete="new-password" required minLength={8} />
-      <F id="confirm" label="Confirmar contraseña" type="password" autoComplete="new-password" required minLength={8} />
+      <P id="password" label="Nueva contraseña" autoComplete="new-password" required minLength={8} />
+      <P id="confirm" label="Confirmar contraseña" autoComplete="new-password" required minLength={8} />
       <Msg s={s} />
       <Submit pending={pending}>Guardar contraseña</Submit>
     </form>
