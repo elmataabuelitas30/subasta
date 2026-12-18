@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -684,6 +684,87 @@ await ok("la operación deja rastro completo en la auditoría, con la cadena ín
   for (const a of ["order.created", "order.buyer_accepted", "order.seller_accepted", "order.new_version", "order.status"])
     if (!r.includes(a)) throw new Error("falta " + a);
   eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, null);
+});
+
+
+console.log("\nPrivacidad · cookies, autorizaciones y solicitudes");
+const P1 = "00000000-0000-0000-0000-0000000000d7", P2 = "00000000-0000-0000-0000-0000000000d8", SUB = "00000000-0000-0000-0000-0000000000aa";
+await root(`insert into auth.users (id,email,raw_user_meta_data) values
+  ('${P1}','p1@x.co','{"full_name":"Paula Uno","terms_version":"borrador-1","privacy_version":"borrador-1","data_auth_version":"borrador-1","marketing_comms":true,"consent_ip":"1.1.1.1"}'),
+  ('${P2}','p2@x.co','{"full_name":"Pablo Dos","terms_version":"borrador-1","privacy_version":"borrador-1","data_auth_version":"borrador-1"}')`);
+await ok("el registro guarda la autorización de datos y solo las opcionales que el usuario marcó", async () => {
+  const k = async (u) => (await as(u, "select kind from consents where user_id=$1 order by kind", [u])).rows.map((x) => x.kind).join();
+  eq(await k(P1), "autorizacion_datos,comunicaciones_comerciales,privacidad,terminos");
+  eq(await k(P2), "autorizacion_datos,privacidad,terminos");
+});
+await ok("el usuario retira una autorización opcional y queda el historial (otorgada → retirada)", async () => {
+  await as(P1, "select set_optional_consent('comunicaciones_comerciales', false, 'borrador-1')");
+  const r = (await as(P1, "select granted from consents where user_id=$1 and kind='comunicaciones_comerciales' order by accepted_at, id", [P1])).rows.map((x) => x.granted);
+  eq(r.join(), "true,false");
+});
+await ok("y puede volver a otorgarla; repetir el mismo estado no duplica filas", async () => {
+  await as(P1, "select set_optional_consent('publicidad', true, 'borrador-1')");
+  await as(P1, "select set_optional_consent('publicidad', true, 'borrador-1')");
+  eq((await as(P1, "select count(*)::int n from consents where user_id=$1 and kind='publicidad'", [P1])).rows[0].n, 1);
+});
+await rejects("las autorizaciones obligatorias no se retiran con este botón", () => as(P1, "select set_optional_consent('privacidad', false, 'v')"), "no es opcional");
+await rejects("el historial de autorizaciones no se modifica", () => root("update consents set granted = false where kind='terminos'"), "inmutable");
+await ok("cada usuario ve solo sus autorizaciones", async () => { eq((await as(P2, "select * from consents where user_id=$1", [P1])).rows.length, 0); });
+
+await ok("un visitante anónimo registra su elección de cookies", async () => {
+  await as(null, "select record_cookie_consent($1,false,false,false,'reject_optional','borrador-1','borrador-1')", [SUB]);
+  eq((await root("select analytics, marketing, necessary, user_id from cookie_consents where subject_id=$1", [SUB])).rows[0].necessary, true);
+});
+await rejects("rechazar opcionales no admite categorías activas", () => as(null, "select record_cookie_consent($1,true,false,false,'reject_optional','v','v')", [SUB]), "incoherente");
+await rejects("aceptar todas exige las tres categorías", () => as(null, "select record_cookie_consent($1,true,false,true,'accept_all','v','v')", [SUB]), "incoherente");
+await rejects("una acción desconocida se rechaza", () => as(null, "select record_cookie_consent($1,false,false,false,'siempre','v','v')", [SUB]), "inválida");
+await ok("el anónimo no puede leer el registro de cookies", async () => { eq((await as(null, "select * from cookie_consents").catch(() => ({ rows: [] }))).rows.length, 0); });
+await ok("al iniciar sesión el historial del navegador pasa al usuario y puede consultarlo y modificarlo", async () => {
+  eq((await as(P2, "select link_cookie_consents($1) n", [SUB])).rows[0].n, 1);
+  await as(P2, "select record_cookie_consent($1,true,true,false,'custom','borrador-1','borrador-1')", [SUB]);
+  const h = (await as(P2, "select action, analytics from cookie_consents where user_id=$1 order by created_at, id", [P2])).rows;
+  eq(h.map((x) => x.action).join(), "reject_optional,custom"); eq(h[1].analytics, true);
+  eq((await as(P1, "select * from cookie_consents where user_id=$1", [P2])).rows.length, 0);
+});
+await ok("el retiro del consentimiento queda como un registro nuevo", async () => {
+  await as(P2, "select record_cookie_consent($1,false,false,false,'withdraw','borrador-1','borrador-1')", [SUB]);
+  eq((await as(P2, "select count(*)::int n from cookie_consents where user_id=$1", [P2])).rows[0].n, 3);
+});
+await rejects("el registro de cookies no se puede alterar", () => root("update cookie_consents set analytics = true"), "inmutable");
+await rejects("ni borrar", () => root("delete from cookie_consents"), "inmutable");
+await rejects("ni reasignar a otro usuario", () => root("update cookie_consents set user_id=$1 where user_id=$2", [P1, P2]), "inmutable");
+
+console.log("  · solicitudes del titular");
+let REQ;
+await ok("el titular radica una solicitud de supresión", async () => {
+  REQ = (await as(P1, "select create_data_request('supresion','Quiero eliminar mis datos') id")).rows[0].id;
+  eq((await as(P1, "select status from data_requests where id=$1", [REQ])).rows[0].status, "open");
+});
+await rejects("el detalle no puede estar vacío", () => as(P1, "select create_data_request('consulta','x')"), "check");
+await rejects("tipo de solicitud inválido", () => as(P1, "select create_data_request('otra','detalle valido')"), "check");
+await ok("otro usuario no ve la solicitud", async () => { eq((await as(P2, "select * from data_requests")).rows.length, 0); });
+await rejects("un usuario normal no puede responderla", () => as(P2, "select resolve_data_request($1,'resolved','respuesta lista')", [REQ]), "Sin permiso");
+await rejects("al cerrarla se exige respuesta", () => as(ADM, "select resolve_data_request($1,'resolved','')", [REQ]), "respuesta");
+await ok("el administrador la responde y el titular recibe un aviso", async () => {
+  await as(ADM, "select resolve_data_request($1,'resolved','Procede la supresión de lo no sujeto a retención legal')", [REQ]);
+  const r = (await as(P1, "select status, response from data_requests where id=$1", [REQ])).rows[0];
+  eq(r.status, "resolved");
+  eq((await root("select count(*)::int n from notifications where user_id=$1 and type='privacy'", [P1])).rows[0].n, 1);
+});
+await ok("export_my_data entrega solo los datos del titular", async () => {
+  const d = (await as(P1, "select export_my_data() d")).rows[0].d;
+  eq(d.perfil.full_name, "Paula Uno"); eq(d.autorizaciones.length >= 4, true); eq(d.solicitudes.length, 1);
+  eq(JSON.stringify(d).includes("Pablo Dos"), false);
+});
+await rejects("sin sesión no hay exportación", () => as(null, "select export_my_data()"), "permission");
+await ok("la privacidad deja rastro en la auditoría y la cadena sigue íntegra", async () => {
+  const r = (await as(ADM, "select distinct action from audit_logs")).rows.map((x) => x.action);
+  for (const a of ["consent.withdrawn", "consent.granted", "privacy.request", "privacy.request_resolved", "privacy.export"]) if (!r.includes(a)) throw new Error("falta " + a);
+  eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, null);
+});
+await ok("eliminar la cuenta no queda bloqueado por los registros de consentimiento", async () => {
+  await root("delete from profiles where id=$1", [P2]);
+  eq((await root("select count(*)::int n from cookie_consents where subject_id=$1 and user_id is null", [SUB])).rows[0].n >= 3, true);
 });
 
 console.log("  · auditoría");

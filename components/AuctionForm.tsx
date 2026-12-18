@@ -2,7 +2,8 @@
 import { useState, useTransition } from "react";
 import { createAuction } from "@/app/actions/auctions";
 import { ImageUploader } from "./ImageUploader";
-import { StepHeader, StepNav, useSteps } from "./Steps";
+import { DraftBanner, StepHeader, StepNav, useSteps } from "./Steps";
+import { useFormDraft } from "@/lib/useFormDraft";
 import type { Category } from "@/lib/types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -15,7 +16,8 @@ export function AuctionForm({ userId, categories, asset }: { userId: string; cat
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const now = new Date();
-  const { step, last, setForm, next, back, shouldSubmit, labels } = useSteps(asset ? ["Activo y precios", "Fechas y reglas"] : ["Producto", "Precios", "Fechas y reglas"]);
+  const { step, last, setForm, form, next, back, shouldSubmit, labels } = useSteps(asset ? ["Activo y precios", "Fechas y reglas"] : ["Producto", "Precios", "Fechas y reglas"]);
+  const draft = useFormDraft(asset ? `subasta-${asset.id}` : "subasta", form);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,12 +36,13 @@ export function AuctionForm({ userId, categories, asset }: { userId: string; cat
         starts_at: new Date(startsRaw || Date.now()).toISOString(),
         ends_at: new Date(String(f.get("ends_at") ?? "")).toISOString(),
       });
-      if (res?.error) { setError(res.error); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      if (res?.error) { setError(res.error); window.scrollTo({ top: 0, behavior: "smooth" }); } else draft.clear();
     });
   }
 
   return (
     <form ref={setForm} onSubmit={submit} className="grid gap-6" noValidate>
+      <DraftBanner restored={draft.restored} onDiscard={draft.discard} />
       <StepHeader labels={labels} step={step} />
       {error && <p role="alert" className="rounded-lg border border-hot/20 bg-red-50 px-4 py-3 text-sm font-medium text-hot">{error}</p>}
       {asset ? (

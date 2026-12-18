@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { CookieSettingsButton } from "./CookieConsent";
 
 export async function Footer() {
   const sb = await createClient();
@@ -23,6 +24,9 @@ export async function Footer() {
         <nav className="grid content-start gap-1.5" aria-label="Legal">
           <Link href="/legal/condiciones" className="hover:text-brand">Condiciones de venta y pago</Link>
           <Link href="/legal/privacidad" className="hover:text-brand">Política de datos personales</Link>
+          <Link href="/legal/cookies" className="hover:text-brand">Política de cookies</Link>
+          <Link href="/panel/privacidad" className="hover:text-brand">Privacidad y datos personales</Link>
+          <CookieSettingsButton className="text-left hover:text-brand" />
         </nav>
       </div>
     </footer>

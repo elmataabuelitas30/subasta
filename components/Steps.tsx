@@ -14,7 +14,7 @@ export function useSteps(labels: string[]) {
   }
   const go = (to: number) => { setStep(to); window.scrollTo({ top: 0, behavior: "smooth" }); };
   return {
-    step, last, setForm,
+    step, last, setForm, form,
     next: () => { if (valid(step)) go(Math.min(step + 1, last)); },
     back: () => go(Math.max(step - 1, 0)),
     /** Úsalo en onSubmit: en pasos intermedios avanza; en el último devuelve true para enviar. */
@@ -46,5 +46,15 @@ export function StepNav({ step, last, onBack, onNext, pending, submitLabel }: {
         ? <button type="button" className="btn-primary" onClick={onNext}>Continuar</button>
         : <button type="submit" className="btn-accent" disabled={pending}>{pending ? "Guardando…" : submitLabel}</button>}
     </div>
+  );
+}
+
+export function DraftBanner({ restored, onDiscard }: { restored: boolean; onDiscard: () => void }) {
+  if (!restored) return null;
+  return (
+    <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-soft px-3.5 py-2.5 text-sm text-brand">
+      <span>Recuperamos lo que habías escrito (los campos sensibles no se guardan).</span>
+      <button type="button" onClick={onDiscard} className="font-semibold underline">Descartar y empezar de nuevo</button>
+    </p>
   );
 }

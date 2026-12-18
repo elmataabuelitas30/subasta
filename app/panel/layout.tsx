@@ -9,7 +9,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
       { href: "/panel/vendedor", label: "Mis subastas" }, { href: "/panel/activos", label: "Mis activos" },
       ...(me?.roles.includes("inspector") ? [{ href: "/inspector", label: "Inspecciones" }] : []),
     ] },
-    { label: "Cuenta", items: [{ href: "/panel/verificacion", label: "Verificación" }, { href: "/panel/perfil", label: "Perfil" }] },
+    { label: "Cuenta", items: [{ href: "/panel/verificacion", label: "Verificación" }, { href: "/panel/perfil", label: "Perfil" }, { href: "/panel/privacidad", label: "Privacidad y datos" }] },
   ];
   return (
     <SidebarShell title="Mi panel" subtitle={me?.profile.full_name} groups={groups} action={{ href: "/vender", label: "Publicar subasta" }}>

@@ -4,6 +4,7 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { SetupNotice } from "@/components/SetupNotice";
+import { CookieConsent } from "@/components/CookieConsent";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Navbar />
             <main className="flex-1">{children}</main>
             <Footer />
+            <CookieConsent />
           </>
         ) : (
           <SetupNotice />

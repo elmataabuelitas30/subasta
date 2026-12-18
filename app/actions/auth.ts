@@ -2,7 +2,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { DOC_TYPES, PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
+import { DATA_AUTH_VERSION, DOC_TYPES, PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 
 export type FormState = { error?: string; ok?: string; values?: Record<string, string> } | undefined;
 
@@ -50,8 +50,9 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
   if (password.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres.", values };
   if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return { error: "Usa letras y números en la contraseña.", values };
   if (password !== confirm) return { error: "Las contraseñas no coinciden.", values };
-  if (f.get("accept_terms") !== "on" || f.get("accept_privacy") !== "on")
-    return { error: "Debes aceptar los términos y la política de tratamiento de datos para registrarte.", values };
+  if (f.get("accept_terms") !== "on") return { error: "Debes aceptar los términos y condiciones para registrarte.", values };
+  if (f.get("accept_data_auth") !== "on") return { error: "Debes autorizar el tratamiento de tus datos personales para crear la cuenta.", values };
+  const marketing_comms = f.get("marketing_comms") === "on", marketing_ads = f.get("marketing_ads") === "on"; // opcionales: solo si las marcó
 
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "";
@@ -61,7 +62,7 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
     options: {
       data: {
         person_type, company_name, nit, full_name, document_type, document_number, phone, city, address, wants_to_sell,
-        terms_version: TERMS_VERSION, privacy_version: PRIVACY_VERSION, consent_ip: ip, consent_ua: h.get("user-agent") ?? "",
+        terms_version: TERMS_VERSION, privacy_version: PRIVACY_VERSION, data_auth_version: DATA_AUTH_VERSION, marketing_comms, marketing_ads, consent_ip: ip, consent_ua: h.get("user-agent") ?? "",
       },
       emailRedirectTo: `${await siteUrl()}/auth/callback?next=/panel/verificacion`,
     },

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { useFormDraft } from "@/lib/useFormDraft";
 import { signIn, signUp, forgotPassword, resetPassword, type FormState } from "@/app/actions/auth";
 import { DOC_TYPES } from "@/lib/legal";
 
@@ -45,19 +46,54 @@ export function LoginForm({ next }: { next?: string }) {
   );
 }
 
-export function RegisterForm() {
+type CompanyInfo = { legal_name?: string | null; nit?: string | null; address?: string | null; city?: string | null; email?: string | null; phone?: string | null };
+const PEND = (v: string | null | undefined, l: string) => v ? v : <span className="rounded bg-amber-50 px-1 text-amber-900">[Pendiente: {l}]</span>;
+
+function DataAuthorization({ c }: { c: CompanyInfo }) {
+  return (
+    <section aria-labelledby="da-title" className="grid gap-3 rounded-lg border border-line p-4 text-sm">
+      <h2 id="da-title" className="font-semibold">Autorización para el tratamiento de datos personales</h2>
+      <div className="max-h-52 overflow-y-auto rounded-md bg-surface p-3 text-xs leading-relaxed text-muted" tabIndex={0} role="region" aria-label="Texto de la autorización">
+        <p><strong className="text-ink">Responsable:</strong> {PEND(c.legal_name, "razón social")}, NIT {PEND(c.nit, "NIT")}, {PEND(c.address, "dirección")}. Contacto: {PEND(c.email, "correo")} · {PEND(c.phone, "teléfono")}. <em>Datos sujetos a completar y verificar por la empresa.</em></p>
+        <p className="mt-2"><strong className="text-ink">Datos que recolectamos:</strong> identificación (nombre, tipo y número de documento, NIT), contacto (correo, teléfono, dirección, ciudad), documentos de verificación, actividad en la plataforma y datos técnicos (IP y navegador).</p>
+        <p className="mt-2"><strong className="text-ink">Finalidades necesarias:</strong> crear y administrar tu cuenta, verificar tu identidad, operar subastas y compraventas, prevenir fraude, cumplir obligaciones legales y enviarte comunicaciones de servicio.</p>
+        <p className="mt-2"><strong className="text-ink">Tus derechos:</strong> conocer, actualizar, rectificar y suprimir tus datos cuando proceda; pedir prueba de esta autorización; ser informado del uso de tus datos; revocar la autorización; y presentar quejas ante la Superintendencia de Industria y Comercio.</p>
+        <p className="mt-2"><strong className="text-ink">Cómo ejercerlos:</strong> desde tu cuenta, en «Privacidad y datos personales», o por el canal de contacto indicado arriba. Cada solicitud queda registrada.</p>
+        <p className="mt-2">Política completa: <Link href="/legal/privacidad" target="_blank" className="font-semibold text-brand underline">política de tratamiento de datos personales</Link>. Borrador sujeto a revisión jurídica.</p>
+      </div>
+      <label className="flex items-start gap-2.5"><input type="checkbox" name="accept_data_auth" required defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" />
+        <span><strong>Obligatoria.</strong> He leído la política de tratamiento de datos personales y autorizo el tratamiento necesario para crear y administrar mi cuenta.</span></label>
+      <div className="grid gap-2 border-t border-line pt-3">
+        <p className="text-xs font-medium text-muted">Opcionales — independientes y voluntarias; no afectan tu registro.</p>
+        <label className="flex items-start gap-2.5"><input type="checkbox" name="marketing_comms" defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" /><span>Quiero recibir comunicaciones comerciales de INGESERVE S.A.S.</span></label>
+        <label className="flex items-start gap-2.5"><input type="checkbox" name="marketing_ads" defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" /><span>Autorizo el uso de mis datos para publicidad y ofertas personalizadas.</span></label>
+      </div>
+    </section>
+  );
+}
+
+export function RegisterForm({ company = {} }: { company?: CompanyInfo }) {
   const [s, action, pending] = useActionState(signUp, undefined);
+  const [formEl, setFormEl] = useState<HTMLFormElement | null>(null);
+  const draft = useFormDraft("registro", formEl);
+  useEffect(() => { if (s?.error) draft.restoreOnError(); if (s?.ok) draft.clear(); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   const [type, setType] = useState<"natural" | "juridica">(s?.values?.person_type === "juridica" ? "juridica" : "natural");
   if (s?.ok) return <Msg s={s} />;
   const v = s?.values;
   const j = type === "juridica";
   return (
-    <form action={action} className="grid gap-4">
+    <form ref={setFormEl} action={action} onSubmit={draft.onSubmit} className="grid gap-4">
+      {draft.restored && (
+        <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-soft px-3.5 py-2.5 text-sm text-brand">
+          <span>Recuperamos lo que habías escrito (sin contraseña ni documentos).</span>
+          <button type="button" onClick={draft.discard} className="font-semibold underline">Descartar y empezar de nuevo</button>
+        </p>
+      )}
       <fieldset className="grid grid-cols-2 gap-2">
         <legend className="label">Tipo de cuenta</legend>
         {([["natural", "Persona natural"], ["juridica", "Empresa (persona jurídica)"]] as const).map(([val, lbl]) => (
           <label key={val} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-sm font-semibold ${type === val ? "border-brand bg-brand-soft text-brand" : "border-line"}`}>
-            <input type="radio" name="person_type" value={val} checked={type === val} onChange={() => setType(val)} className="accent-[#5b3df5]" />{lbl}
+            <input type="radio" name="person_type" value={val} checked={type === val} onChange={() => setType(val)} className="accent-[#2447d6]" />{lbl}
           </label>
         ))}
       </fieldset>
@@ -88,15 +124,12 @@ export function RegisterForm() {
       <p id="pw-hint" className="-mt-2 text-xs text-muted">Mínimo 8 caracteres, con letras y números.</p>
       <P id="confirm" label="Confirmar contraseña" autoComplete="new-password" required minLength={8} />
       <label className="flex items-start gap-2.5 text-sm">
-        <input type="checkbox" name="wants_to_sell" defaultChecked={v?.wants_to_sell === "on"} className="mt-1 size-4 accent-[#5b3df5]" />
+        <input type="checkbox" name="wants_to_sell" defaultChecked={v?.wants_to_sell === "on"} className="mt-1 size-4 accent-[#2447d6]" />
         <span>Quiero también <strong>vender</strong> bienes en la plataforma (requiere verificación).</span>
       </label>
-      <div className="grid gap-2 rounded-lg bg-surface p-3.5 text-sm">
-        <label className="flex items-start gap-2.5"><input type="checkbox" name="accept_terms" required className="mt-1 size-4 accent-[#5b3df5]" />
-          <span>Acepto los <Link href="/legal/condiciones" target="_blank" className="font-semibold text-brand underline">términos y condiciones</Link>.</span></label>
-        <label className="flex items-start gap-2.5"><input type="checkbox" name="accept_privacy" required className="mt-1 size-4 accent-[#5b3df5]" />
-          <span>Autorizo el tratamiento de mis datos personales según la <Link href="/legal/privacidad" target="_blank" className="font-semibold text-brand underline">política de privacidad</Link> (Ley 1581 de 2012).</span></label>
-      </div>
+      <label className="flex items-start gap-2.5 rounded-lg bg-surface p-3.5 text-sm"><input type="checkbox" name="accept_terms" required defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" />
+        <span>Acepto los <Link href="/legal/condiciones" target="_blank" className="font-semibold text-brand underline">términos y condiciones</Link>.</span></label>
+      <DataAuthorization c={company} />
       <Msg s={s} />
       <Submit pending={pending}>Crear mi cuenta</Submit>
     </form>

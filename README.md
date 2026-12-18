@@ -6,7 +6,7 @@ Toda la lógica crítica (pujas, cierre, permisos, anti-fraude) vive en **Postgr
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql`, `0006_supabase_fase2.sql` y `0007_fase3_motor.sql` `0008_ubicacion_subasta.sql`, `0009_fase45_compromiso.sql` y `0010_supabase_fase45.sql`.
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql`, `0006_supabase_fase2.sql` y `0007_fase3_motor.sql` `0008_ubicacion_subasta.sql`, `0009_fase45_compromiso.sql` `0010_supabase_fase45.sql` y `0011_privacidad.sql`.
    (`0002` crea los buckets de fotos, activa Realtime y programa el cierre con `pg_cron`; `0004` crea el bucket privado de documentos de verificación.)
 3. En **Authentication → URL Configuration** pon `http://localhost:3000` como Site URL y añade
    `http://localhost:3000/auth/callback` a Redirect URLs. Deja activada la confirmación de correo.
@@ -55,3 +55,7 @@ publicaciones/hora, edición bloqueada con pujas, historial anonimizado, reporte
 ## Diseño
 
 Sistema visual sobrio (blanco, grises, tinta y un azul de acento; Inter). Paneles con menú lateral, formularios largos por pasos y confirmaciones en línea. La imagen del hero la aporta la empresa: coloca una foto con licencia en `public/hero.jpg`; sin ella se muestra un fondo neutro.
+
+## Privacidad (Ley 1581 de 2012)
+
+Aviso de cookies con tres opciones y cuatro categorías (opcionales apagadas por defecto; seguir navegando no es aceptar), historial de consentimientos en la base de datos, autorización de datos separada y obligatoria en el registro (más autorizaciones opcionales no premarcadas), panel «Privacidad y datos personales» (consultar, retirar autorizaciones, copia JSON, solicitudes de supresión/corrección), y recuperación de formularios en el navegador sin contraseñas, documentos ni datos bancarios (máx. 24 h). Textos legales: borradores sujetos a revisión de un abogado colombiano; NIT, dirección y correo de contacto se completan en Administración → Datos de la empresa. No hay analítica ni marketing instalados: las categorías existen y se respetan (`hasConsent()` en `lib/consent.ts`) cuando se agreguen.

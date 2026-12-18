@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { saveAsset, submitAsset, deleteAsset, deleteAssetDocument } from "@/app/actions/assets";
 import { ImageUploader } from "./ImageUploader";
 import { ConfirmButton } from "./ConfirmButton";
-import { StepHeader, StepNav, useSteps } from "./Steps";
+import { DraftBanner, StepHeader, StepNav, useSteps } from "./Steps";
+import { useFormDraft } from "@/lib/useFormDraft";
 import { SignedLink } from "./KycUploader";
 import { createClient } from "@/lib/supabase/client";
 import { ASSET_DOC_LABEL, CONDITION_LABEL } from "@/lib/legal";
@@ -17,7 +18,8 @@ export function AssetForm({ userId, categories, asset }: { userId: string; categ
   const [msg, setMsg] = useState<{ e?: string; ok?: string }>({});
   const [pending, start] = useTransition();
   const specs = categories.find((c) => c.slug === cat)?.specs ?? [];
-  const { step, last, setForm, next, back, shouldSubmit, labels } = useSteps(["Identificación", "Ficha y ubicación", "Fotografías"]);
+  const { step, last, setForm, form, next, back, shouldSubmit, labels } = useSteps(["Identificación", "Ficha y ubicación", "Fotografías"]);
+  const draft = useFormDraft(asset ? `activo-${asset.id}` : "activo-nuevo", form);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,12 +36,14 @@ export function AssetForm({ userId, categories, asset }: { userId: string; categ
         specs: sp, images,
       });
       if (r?.error) { setMsg({ e: r.error }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      draft.clear();
       if (!asset && r?.id) router.push(`/panel/activos/${r.id}`); else { setMsg({ ok: "Cambios guardados." }); router.refresh(); }
     });
   }
 
   return (
     <form ref={setForm} onSubmit={submit} className="grid gap-6" noValidate>
+      <DraftBanner restored={draft.restored} onDiscard={draft.discard} />
       <StepHeader labels={labels} step={step} />
       {msg.e && <p role="alert" className="rounded-lg border border-hot/20 bg-red-50 px-4 py-3 text-sm font-medium text-hot">{msg.e}</p>}
       {msg.ok && <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm font-medium text-ok">{msg.ok}</p>}
