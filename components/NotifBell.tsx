@@ -7,7 +7,6 @@ export function NotifBell({ userId, initial }: { userId: string; initial: number
   const [count, setCount] = useState(initial);
   const [toast, setToast] = useState<{ title: string; body: string } | null>(null);
 
-  useEffect(() => setCount(initial), [initial]);
   useEffect(() => {
     const sb = createClient();
     const ch = sb.channel(`notif-${userId}`)

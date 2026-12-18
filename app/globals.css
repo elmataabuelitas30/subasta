@@ -16,16 +16,14 @@
 html { scroll-behavior: smooth; }
 body { background: #fff; color: var(--color-ink); font-family: var(--font-sans); }
 
-@layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply btn bg-brand text-white hover:bg-brand-dark active:scale-[.98]; }
-  .btn-ghost { @apply btn border border-line bg-white text-ink hover:border-brand hover:text-brand; }
-  .btn-danger { @apply btn bg-hot text-white hover:opacity-90; }
-  .field { @apply block min-h-11 w-full rounded-lg border border-line bg-white px-3.5 text-[15px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25; }
-  .label { @apply mb-1.5 block text-sm font-semibold; }
-  .card { @apply rounded-2xl border border-line bg-white; }
-  .container-x { @apply mx-auto w-full max-w-7xl px-4 sm:px-6; }
-}
+@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-dark active:scale-[.98]; }
+@utility btn-ghost { @apply btn border border-line bg-white text-ink hover:border-brand hover:text-brand; }
+@utility btn-danger { @apply btn bg-hot text-white hover:opacity-90; }
+@utility field { @apply block min-h-11 w-full rounded-lg border border-line bg-white px-3.5 text-[15px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25; }
+@utility label { @apply mb-1.5 block text-sm font-semibold; }
+@utility card { @apply rounded-2xl border border-line bg-white; }
+@utility container-x { @apply mx-auto w-full max-w-7xl px-4 sm:px-6; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .35s ease-out both; }

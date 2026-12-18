@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { getUser, tick } from "@/lib/queries";
+import { AuctionGrid, EmptyState } from "@/components/AuctionCard";
+import { dateTime, money } from "@/lib/format";
+import type { Auction } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Mi panel" };
+
+export default async function Page() {
+  await tick();
+  const user = (await getUser())!;
+  const sb = await createClient();
+  const [{ data: myBids }, { data: follows }, { data: won }, { data: activity }] = await Promise.all([
+    sb.from("bids").select("amount, created_at, auction:auctions(*)").eq("bidder_id", user.id).order("created_at", { ascending: false }).limit(100),
+    sb.from("follows").select("auction:auctions(*)").eq("user_id", user.id).order("created_at", { ascending: false }),
+    sb.from("auctions").select("*").eq("winner_id", user.id).order("ends_at", { ascending: false }),
+    sb.from("notifications").select("id, title, body, created_at, auction_id").order("created_at", { ascending: false }).limit(10),
+  ]);
+
+  type BidJoin = { amount: number; created_at: string; auction: Auction | Auction[] | null };
+  const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x);
+  const seen = new Map<string, { a: Auction; mine: number }>();
+  for (const b of (myBids as BidJoin[] | null) ?? []) {
+    const a = one(b.auction);
+    if (a && !seen.has(a.id)) seen.set(a.id, { a, mine: Number(b.amount) });
+  }
+  const bidList = [...seen.values()];
+  const followed = ((follows as unknown as { auction: Auction | Auction[] | null }[]) ?? []).map((f) => one(f.auction)).filter(Boolean) as Auction[];
+
+  return (
+    <div className="grid gap-12">
+      <section>
+        <h2 className="mb-4 text-xl font-bold">Mis ofertas</h2>
+        {bidList.length === 0 ? <EmptyState title="Todavía no has pujado" href="/subastas" cta="Explorar subastas" /> : (
+          <div className="card divide-y divide-line">
+            {bidList.map(({ a, mine }) => {
+              const open = a.status === "active" && new Date(a.ends_at) > new Date();
+              const leading = a.leader_id === user.id;
+              const state = open ? (leading ? { t: "Vas ganando", c: "text-ok" } : { t: "Te superaron", c: "text-hot" })
+                : a.winner_id === user.id ? { t: "Ganada", c: "text-ok" } : { t: "No ganaste", c: "text-muted" };
+              return (
+                <Link key={a.id} href={`/subasta/${a.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-surface">
+                  <span className="font-semibold">{a.title}</span>
+                  <span className="text-sm text-muted">Tu mejor puja {money(mine)} · actual {money(a.current_price)}</span>
+                  <span className={`text-sm font-bold ${state.c}`}>{state.t}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-xl font-bold">Subastas que sigo</h2>
+        {followed.length === 0 ? <EmptyState title="No sigues ninguna subasta" hint="Pulsa “Seguir” en una subasta para recibir avisos cuando esté por terminar." /> : <AuctionGrid items={followed} />}
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-xl font-bold">Subastas ganadas</h2>
+        {!won?.length ? <EmptyState title="Aún no has ganado subastas" /> : <AuctionGrid items={won as Auction[]} />}
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-xl font-bold">Historial de actividad</h2>
+        {!activity?.length ? <p className="text-sm text-muted">Sin actividad todavía.</p> : (
+          <ul className="card divide-y divide-line">
+            {activity.map((n) => (
+              <li key={n.id} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm">
+                <span><strong>{n.title}</strong> · <span className="text-muted">{n.body}</span></span>
+                <span className="text-muted">{dateTime(n.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

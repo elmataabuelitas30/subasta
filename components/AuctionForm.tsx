@@ -1,0 +1,66 @@
+"use client";
+import { useState, useTransition } from "react";
+import { createAuction } from "@/app/actions/auctions";
+import { ImageUploader } from "./ImageUploader";
+import type { Category } from "@/lib/types";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const local = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+export function AuctionForm({ userId, categories }: { userId: string; categories: Category[] }) {
+  const [images, setImages] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  const now = new Date();
+
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const num = (k: string) => Number(String(f.get(k) ?? "").replace(/[^\d.]/g, ""));
+    const reserve = String(f.get("reserve") ?? "").trim();
+    const startsRaw = String(f.get("starts_at") ?? "");
+    start(async () => {
+      setError("");
+      const res = await createAuction({
+        title: String(f.get("title") ?? ""), description: String(f.get("description") ?? ""),
+        category: String(f.get("category") ?? ""), images,
+        start_price: num("start_price"), reserve_price: reserve ? num("reserve") : null, min_increment: num("min_increment"),
+        starts_at: new Date(startsRaw || Date.now()).toISOString(),
+        ends_at: new Date(String(f.get("ends_at") ?? "")).toISOString(),
+      });
+      if (res?.error) { setError(res.error); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-hot">{error}</p>}
+      <section className="card grid gap-5 p-6">
+        <h2 className="text-lg font-bold">Producto</h2>
+        <div><label className="label" htmlFor="title">Nombre del producto</label><input id="title" name="title" className="field" required minLength={4} maxLength={120} /></div>
+        <div><label className="label" htmlFor="category">Categoría</label>
+          <select id="category" name="category" className="field" required defaultValue="">
+            <option value="" disabled>Elige una categoría</option>
+            {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          </select></div>
+        <div><label className="label" htmlFor="description">Descripción detallada</label>
+          <textarea id="description" name="description" className="field min-h-32 py-3" required minLength={10} maxLength={5000} /></div>
+        <div><span className="label">Fotografías (hasta 6)</span><ImageUploader userId={userId} bucket="auction-images" urls={images} onChange={setImages} /></div>
+      </section>
+      <section className="card grid gap-5 p-6 sm:grid-cols-3">
+        <h2 className="text-lg font-bold sm:col-span-3">Precios</h2>
+        <div><label className="label" htmlFor="start_price">Precio inicial (COP)</label><input id="start_price" name="start_price" inputMode="numeric" className="field" required /></div>
+        <div><label className="label" htmlFor="reserve">Precio de reserva (opcional)</label><input id="reserve" name="reserve" inputMode="numeric" className="field" aria-describedby="rs" />
+          <p id="rs" className="mt-1 text-xs text-muted">Si no se alcanza, no hay venta.</p></div>
+        <div><label className="label" htmlFor="min_increment">Incremento mínimo (COP)</label><input id="min_increment" name="min_increment" inputMode="numeric" className="field" required defaultValue="10000" /></div>
+      </section>
+      <section className="card grid gap-5 p-6 sm:grid-cols-2">
+        <h2 className="text-lg font-bold sm:col-span-2">Fechas</h2>
+        <div><label className="label" htmlFor="starts_at">Inicio</label><input id="starts_at" name="starts_at" type="datetime-local" className="field" defaultValue={local(now)} required /></div>
+        <div><label className="label" htmlFor="ends_at">Finalización</label><input id="ends_at" name="ends_at" type="datetime-local" className="field" defaultValue={local(new Date(now.getTime() + 3 * 86400e3))} required /></div>
+        <p className="text-xs text-muted sm:col-span-2">Duración entre 5 minutos y 30 días. Si alguien puja en los últimos 2 minutos, el cierre se extiende 2 minutos.</p>
+      </section>
+      <button className="btn-primary justify-self-start" disabled={pending} type="submit">{pending ? "Publicando…" : "Publicar subasta"}</button>
+    </form>
+  );
+}

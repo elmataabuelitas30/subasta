@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BIDORA · Subastas online
 
-## Getting Started
+Next.js 16 + React 19 + Tailwind 4 + Supabase (Postgres, Auth, Storage, Realtime).
+Toda la lógica crítica (pujas, cierre, permisos, anti-fraude) vive en **Postgres** (`supabase/migrations`), no en el navegador.
 
-First, run the development server:
+## Puesta en marcha
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. Crea un proyecto en [supabase.com](https://supabase.com).
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql` y `0002_supabase.sql`.
+   (`0002` crea los buckets de fotos, activa Realtime y programa el cierre automático con `pg_cron`.)
+3. En **Authentication → URL Configuration** pon `http://localhost:3000` como Site URL y añade
+   `http://localhost:3000/auth/callback` a Redirect URLs. Deja activada la confirmación de correo.
+4. `copy .env.example .env.local` y rellena la URL y las claves (Project Settings → API).
+5. `npm install` y `npm run dev` → http://localhost:3000
+
+### Primer administrador
+Regístrate normalmente y luego, en el SQL Editor:
+```sql
+update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'tu@correo.com');
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Cierre automático y correos
+- `pg_cron` ejecuta `tick_auctions()` cada minuto (cierra, elige ganador, avisa).
+- Además la app lo invoca al cargar páginas y cuando una cuenta regresiva llega a 0.
+- `/api/cron/tick` (protegido con `CRON_SECRET`, programado en `vercel.json`) también envía por correo las
+  notificaciones pendientes si configuras `RESEND_API_KEY` y `EMAIL_FROM`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pruebas de la base de datos
+```
+node scripts/test-db.mjs
+```
+Corre el esquema sobre Postgres real (PGlite) y verifica perfiles, publicación, pujas, límites, anti-sniping,
+cierre automático, notificaciones, RLS/permisos, reportes y administración.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Controles anti-fraude
+Pujas solo por `place_bid()` (sin INSERT directo), el vendedor no puede pujar en lo suyo, no se puja contra uno mismo,
+límite de 10 pujas/minuto, tope de 10× el precio actual, extensión de 2 min si pujan al final, límite de 10
+publicaciones/hora, edición bloqueada con pujas, historial anonimizado, reportes con moderación y suspensión de cuentas.

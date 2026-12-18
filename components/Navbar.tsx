@@ -33,7 +33,7 @@ export async function Navbar() {
           <Link href="/vender" className="px-2 py-2 hover:text-brand">Vender</Link>
           {user ? (
             <>
-              <NotifBell userId={user.id} initial={unread} />
+              <NotifBell key={unread} userId={user.id} initial={unread} />
               {isAdmin && <Link href="/admin" className="hidden px-2 py-2 text-hot hover:underline md:block">Admin</Link>}
               <Link href="/panel" className="btn-ghost !min-h-10 max-w-[10rem] truncate">{name.split(" ")[0] || "Mi panel"}</Link>
               <form action={signOut}><button className="px-2 py-2 text-muted hover:text-ink" type="submit">Salir</button></form>
