@@ -8,17 +8,18 @@ export type Auction = {
   category: string;
   images: string[];
   start_price: number;
-  reserve_price: number | null;
   min_increment: number;
   starts_at: string;
   ends_at: string;
   status: AuctionStatus;
   current_price: number;
   bid_count: number;
-  leader_id: string | null;
-  winner_id: string | null;
+  /** Solo «hay ganador»: quién lidera o ganó es privado (cada usuario consulta lo suyo con my_auction_state). */
+  has_winner?: boolean;
   views: number;
   reported_count: number;
+  /** Solo indica si hay reserva; el valor es privado del vendedor. */
+  has_reserve?: boolean;
   asset_id?: string | null;
   location_city?: string | null;
   extension_seconds: number;

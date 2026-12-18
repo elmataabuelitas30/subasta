@@ -14,7 +14,7 @@ async function siteUrl() {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const safeNext = (n: string) => (n.startsWith("/") && !n.startsWith("//") ? n : "/panel");
+const safeNext = (n: string) => (/^\/(?![\/\\])[^\r\n]*$/.test(n) ? n : "/panel");
 
 function authError(msg: string) {
   const m = msg.toLowerCase();

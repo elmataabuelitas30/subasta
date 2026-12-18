@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailEnabled, sendEmail } from "@/lib/email";
@@ -8,7 +9,9 @@ export const dynamic = "force-dynamic";
 // 1) cierra subastas vencidas y elige ganador  2) envía por correo las notificaciones pendientes.
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret ?? ""}`);
+  if (!secret || given.length !== want.length || !timingSafeEqual(given, want)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const sb = createAdminClient();

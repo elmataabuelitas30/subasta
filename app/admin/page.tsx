@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { tick } from "@/lib/queries";
+import { AUCTION_COLS, tick } from "@/lib/queries";
 import { getAccess } from "@/lib/access";
 import { Kpi } from "@/components/SidebarShell";
 import { adminResolveReport, adminSetAuctionStatus, adminSetSuspended } from "@/app/actions/auctions";
@@ -23,7 +23,7 @@ export default async function Page() {
   const [{ data: stats }, { data: reports }, { data: auctions }, { data: users }] = await Promise.all([
     sb.rpc("admin_stats"),
     sb.from("reports").select("id, reason, created_at, status, auction_id, auction:auctions(title)").eq("status", "open").order("created_at", { ascending: false }),
-    sb.from("auctions").select("*").order("reported_count", { ascending: false }).order("created_at", { ascending: false }).limit(50),
+    sb.from("auctions").select(AUCTION_COLS).order("reported_count", { ascending: false }).order("created_at", { ascending: false }).limit(50),
     sb.from("profiles").select("*").order("created_at", { ascending: false }).limit(50),
   ]);
   const s = (stats ?? {}) as Record<string, number>;

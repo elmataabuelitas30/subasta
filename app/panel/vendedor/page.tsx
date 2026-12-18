@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getUser, tick } from "@/lib/queries";
+import { AUCTION_COLS, getUser, tick } from "@/lib/queries";
 import { cancelAuction } from "@/app/actions/auctions";
 import { Countdown } from "@/components/Countdown";
 import { EmptyState } from "@/components/AuctionCard";
@@ -14,7 +14,7 @@ export default async function Page() {
   await tick();
   const user = (await getUser())!;
   const sb = await createClient();
-  const { data } = await sb.from("auctions").select("*").eq("seller_id", user.id).order("created_at", { ascending: false });
+  const { data } = await sb.from("auctions").select(AUCTION_COLS).eq("seller_id", user.id).order("created_at", { ascending: false });
   const auctions = (data as Auction[]) ?? [];
   const { data: bids } = auctions.length
     ? await sb.from("bid_history").select("*").in("auction_id", auctions.map((a) => a.id)).order("amount", { ascending: false })
@@ -50,7 +50,7 @@ export default async function Page() {
               <div><dt className="text-muted">Tiempo restante</dt><dd className="text-lg font-bold">{live ? <Countdown endsAt={a.ends_at} /> : "—"}</dd></div>
             </dl>
             {a.status === "ended" && (
-              <p className="mt-3 text-sm font-semibold">{a.winner_id ? `Vendida por ${money(a.current_price)}.` : a.bid_count ? "No alcanzó el precio de reserva." : "Terminó sin ofertas."}</p>
+              <p className="mt-3 text-sm font-semibold">{a.has_winner ? `Vendida por ${money(a.current_price)}.` : a.bid_count ? "No alcanzó el precio de reserva." : "Terminó sin ofertas."}</p>
             )}
             {h.length > 0 && (
               <details className="mt-4">

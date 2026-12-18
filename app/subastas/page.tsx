@@ -7,20 +7,26 @@ export const metadata: Metadata = { title: "Explorar subastas" };
 
 type SP = Record<string, string | undefined>;
 
+/** Acepta «1.500.000», «1,500,000» o «1500000». Valores no numéricos o negativos se ignoran. */
+const num = (v?: string) => { if (!v) return undefined; const n = Number(v.replace(/[.,\s]/g, "")); return Number.isFinite(n) && n >= 0 ? n : undefined; };
+
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   await tick();
   const f: Filters = {
     q: sp.q, category: sp.category,
-    min: sp.min ? Number(sp.min) : undefined, max: sp.max ? Number(sp.max) : undefined,
+    min: num(sp.min), max: num(sp.max),
     ends: (["1h", "24h", "7d"] as const).find((x) => x === sp.ends),
     sort: (["ending", "new", "price_asc", "price_desc", "popular"] as const).find((x) => x === sp.sort),
-    page: sp.page ? Number(sp.page) : 1,
+    page: Number(sp.page) || 1,
   };
-  const [cats, { items, total }] = await Promise.all([getCategories(), searchAuctions(f)]);
+  const [cats, first] = await Promise.all([getCategories(), searchAuctions(f)]);
+  // Página fuera de rango (p. ej. ?page=999): se muestra la primera en vez de «0 resultados».
+  const { items, total } = first.items.length === 0 && (f.page ?? 1) > 1 ? await searchAuctions({ ...f, page: 1 }) : first;
   const names = Object.fromEntries(cats.map((c) => [c.slug, c.name]));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(f.page ?? 1, pages);
+  const rangeInvalid = f.min != null && f.max != null && f.min > f.max;
   const link = (p: number) => {
     const u = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]);
     u.set("page", String(p));
@@ -56,6 +62,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       <section>
         <h1 className="text-2xl font-bold">{sp.category ? names[sp.category] ?? "Subastas" : "Todas las subastas"}</h1>
         <p className="mb-5 mt-1 text-sm text-muted">{total} {total === 1 ? "resultado" : "resultados"}{sp.q ? ` para “${sp.q}”` : ""}</p>
+        {rangeInvalid && <p role="status" className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">El precio mínimo es mayor que el máximo: corrige el rango para ver resultados.</p>}
         {items.length === 0
           ? <EmptyState title="No encontramos subastas con esos filtros" hint="Prueba quitando algún filtro o publica tú el primer producto." href="/vender" cta="Publicar un producto" />
           : <AuctionGrid items={items} cats={names} />}

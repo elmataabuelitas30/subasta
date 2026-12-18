@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getAccess } from "@/lib/access";
 
 export type ActionResult = { error?: string; ok?: string };
 
@@ -65,9 +66,18 @@ export async function reportAuction(auctionId: string, reason: string): Promise<
   return { ok: "Gracias. Un moderador revisará la publicación." };
 }
 
+/** Defensa en profundidad: la base de datos (RLS) ya impide estas acciones a quien no es administrador. */
+async function requireAdmin() {
+  const me = await getAccess();
+  if (!me?.isAdmin) throw new Error("Sin permiso");
+}
+
 export async function cancelAuction(id: string) {
   const sb = await createClient();
-  await sb.from("auctions").update({ status: "cancelled" }).eq("id", id);
+  const { data: u } = await sb.auth.getUser();
+  if (!u.user) throw new Error("Inicia sesión");
+  // Defensa adicional: solo el dueño (los administradores usan adminSetAuctionStatus). La base de datos también lo impide.
+  await sb.from("auctions").update({ status: "cancelled" }).eq("id", id).eq("seller_id", u.user.id);
   revalidatePath("/panel/vendedor");
 }
 
@@ -98,16 +108,19 @@ export async function updateProfile(_: unknown, f: FormData): Promise<ActionResu
 }
 
 export async function adminSetSuspended(userId: string, suspended: boolean) {
+  await requireAdmin();
   const sb = await createClient();
   await sb.from("profiles").update({ suspended }).eq("id", userId);
   revalidatePath("/admin");
 }
 export async function adminSetAuctionStatus(id: string, status: "removed" | "active" | "cancelled") {
+  await requireAdmin();
   const sb = await createClient();
   await sb.from("auctions").update({ status }).eq("id", id);
   revalidatePath("/admin");
 }
 export async function adminResolveReport(id: string, status: "dismissed" | "actioned", auctionId?: string) {
+  await requireAdmin();
   const sb = await createClient();
   if (status === "actioned" && auctionId) await sb.from("auctions").update({ status: "removed" }).eq("id", auctionId);
   await sb.from("reports").update({ status }).eq("id", id);

@@ -3,6 +3,9 @@ import type { Auction, Category, Profile } from "@/lib/types";
 
 export const PAGE_SIZE = 12;
 
+/** Columnas públicas de una subasta. NO incluye reserve_price (mínimo secreto del vendedor): la base de datos lo bloquea por columna. */
+export const AUCTION_COLS = "id,seller_id,title,description,category,images,start_price,min_increment,starts_at,ends_at,status,current_price,bid_count,has_winner,views,reported_count,created_at,asset_id,location_city,extension_seconds,extensions_count,award_mode,award_deadline";
+
 /** Cierra subastas vencidas y activa las programadas (idempotente; también lo hace el cron). */
 export async function tick() {
   const sb = await createClient();
@@ -39,7 +42,7 @@ const sanitize = (q: string) => q.replace(/[%,()*\\]/g, " ").trim().slice(0, 60)
 
 export async function searchAuctions(f: Filters): Promise<{ items: Auction[]; total: number }> {
   const sb = await createClient();
-  let query = sb.from("auctions").select("*", { count: "exact" })
+  let query = sb.from("auctions").select(AUCTION_COLS, { count: "exact" })
     .eq("status", "active").gt("ends_at", new Date().toISOString());
   const q = f.q ? sanitize(f.q) : "";
   if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
@@ -57,7 +60,7 @@ export async function searchAuctions(f: Filters): Promise<{ items: Auction[]; to
     : sort === "price_desc" ? query.order("current_price", { ascending: false })
     : sort === "popular" ? query.order("bid_count", { ascending: false })
     : query.order("ends_at", { ascending: true });
-  const page = Math.max(1, f.page ?? 1);
+  const page = Number.isFinite(f.page) ? Math.max(1, Math.floor(f.page as number)) : 1;
   const { data, count } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   return { items: (data as Auction[]) ?? [], total: count ?? 0 };
 }
@@ -65,7 +68,7 @@ export async function searchAuctions(f: Filters): Promise<{ items: Auction[]; to
 export async function getAuction(id: string): Promise<Auction | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const sb = await createClient();
-  const { data } = await sb.from("auctions").select("*").eq("id", id).maybeSingle();
+  const { data } = await sb.from("auctions").select(AUCTION_COLS).eq("id", id).maybeSingle();
   return (data as Auction) ?? null;
 }
 

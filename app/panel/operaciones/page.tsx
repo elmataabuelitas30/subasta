@@ -15,13 +15,15 @@ const title = (x: unknown) => (Array.isArray(x) ? x[0]?.title : (x as { title?: 
 export default async function Page() {
   const me = (await getAccess())!;
   const sb = await createClient();
-  const [{ data: orders }, { data: won }, { data: sold }] = await Promise.all([
+  const [{ data: orders }, { data: wonIds }, { data: soldIds }] = await Promise.all([
     sb.from("orders").select("id, auction_id, status, price, created_at, buyer_id, auction:auctions(title)").or(`buyer_id.eq.${me.userId},seller_id.eq.${me.userId}`).order("created_at", { ascending: false }),
-    sb.from("auctions").select("id, title").eq("winner_id", me.userId).eq("status", "ended"),
-    sb.from("auctions").select("id, title").eq("seller_id", me.userId).eq("status", "ended").not("winner_id", "is", null),
+    sb.rpc("my_won_auctions"),
+    sb.rpc("my_sold_auctions"),
   ]);
+  const ids = [...new Set([...((wonIds as string[] | null) ?? []), ...((soldIds as string[] | null) ?? [])])];
+  const { data: ended } = ids.length ? await sb.from("auctions").select("id, title").in("id", ids).eq("status", "ended") : { data: [] as { id: string; title: string }[] };
   const have = new Set((orders ?? []).map((o) => o.auction_id));
-  const missing = [...(won ?? []), ...(sold ?? [])].filter((a) => !have.has(a.id));
+  const missing = (ended ?? []).filter((a) => !have.has(a.id));
   return (
     <div className="grid gap-6">
       <h1 className="text-2xl font-semibold">Operaciones</h1>

@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -70,8 +70,8 @@ await ok("un usuario no ve el perfil (teléfono) de otro", async () => {
   eq(r.rows.length, 0);
 });
 await ok("public_profiles solo expone nombre y avatar", async () => {
-  const r = await as(null, "select * from public_profiles where id = $1", [A]);
-  eq(r.rows.length, 1); eq(Object.keys(r.rows[0]).sort().join(), "avatar_url,full_name,id");
+  const r = await root("select column_name from information_schema.columns where table_name='public_profiles' order by 1");
+  eq(r.rows.map((x) => x.column_name).join(), "avatar_url,full_name,id");
 });
 await rejects("un usuario no puede volverse admin", () => as(B, "update profiles set role='admin' where id=$1", [B]), "permiso");
 await rejects("un usuario no puede quitarse la suspensión", () => root(`update profiles set suspended=true where id='${B}'`).then(() => as(B, "update profiles set suspended=false where id=$1", [B])).finally(() => root(`update profiles set suspended=false where id='${B}'`)), "permiso");
@@ -84,10 +84,17 @@ console.log("\nPublicación");
 let auction;
 await ok("publica una subasta válida", async () => {
   const r = await as(A, `insert into auctions (seller_id,title,description,category,start_price,reserve_price,min_increment,starts_at,ends_at,current_price,bid_count)
-    values ($1,'Torno CNC','Torno en buen estado, 2016','herramientas',100,300,10, now(), now()+interval '2 days', 99999, 77) returning *`, [A]);
+    values ($1,'Torno CNC','Torno en buen estado, 2016','herramientas',100,300,10, now(), now()+interval '2 days', 99999, 77) returning id, current_price, bid_count, status`, [A]);
   auction = r.rows[0];
   eq(auction.current_price, "100.00", "precio inicial forzado"); eq(auction.bid_count, 0, "bid_count forzado"); eq(auction.status, "active");
 });
+await rejects("el precio de reserva no se puede leer por la API (comprador)", () => as(B, "select reserve_price from auctions where id=$1", [auction.id]), "permission denied");
+await rejects("el precio de reserva no se puede leer por la API (anónimo)", () => as(null, "select reserve_price from auctions where id=$1", [auction.id]), "permission denied");
+await rejects("tampoco con select * (comprador)", () => as(B, "select * from auctions where id=$1", [auction.id]), "permission denied");
+await ok("has_reserve indica solo si existe reserva", async () => { eq((await as(B, "select has_reserve from auctions where id=$1", [auction.id])).rows[0].has_reserve, true); });
+await ok("my_reserve_price: el vendedor ve su reserva", async () => { eq((await as(A, "select my_reserve_price($1) r", [auction.id])).rows[0].r, "300.00"); });
+await ok("my_reserve_price: otro usuario recibe null", async () => { eq((await as(B, "select my_reserve_price($1) r", [auction.id])).rows[0].r, null); });
+await ok("recommended_auctions no filtra la reserva", async () => { const r = await as(B, "select reserve_price from recommended_auctions(20)"); if (r.rows.some((x) => x.reserve_price !== null)) throw new Error("filtra reserva"); });
 await rejects("rechaza fin en el pasado", () => as(A, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Algo viejo','descripcion larga ok','otros',10,now()-interval '2 days',now()-interval '1 day',10)`, [A]), "al menos 5 minutos");
 await rejects("rechaza más de 30 días", () => as(A, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Muy larga','descripcion larga ok','otros',10,now(),now()+interval '40 days',10)`, [A]), "30 días");
 await rejects("no se puede publicar a nombre de otro", () => as(B, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Falsa','descripcion larga ok','otros',10,now(),now()+interval '1 day',10)`, [A]));
@@ -108,7 +115,7 @@ await rejects("el mejor postor no puede pujar contra sí mismo", () => bid(B, 12
 await rejects("puja por debajo del incremento mínimo", () => bid(C, 105), "mínima");
 await ok("otro usuario supera con el incremento (110)", async () => { await bid(C, 110); });
 await ok("current_price, bid_count y líder se actualizan", async () => {
-  const r = await as(B, "select current_price, bid_count, leader_id from auctions where id=$1", [auction.id]);
+  const r = await root("select current_price, bid_count, leader_id from auctions where id=$1", [auction.id]);
   eq(r.rows[0].current_price, "110.00"); eq(r.rows[0].bid_count, 2); eq(r.rows[0].leader_id, C);
 });
 await ok("se notifica al postor superado", async () => {
@@ -236,8 +243,8 @@ await ok("el admin retira una publicación y el vendedor es notificado", async (
   const id = (await root("select id from auctions where title='Casi fin'")).rows[0].id;
   await as(ADM, "update auctions set status='removed' where id=$1", [id]);
   eq((await root("select count(*)::int n from notifications where type='removed' and auction_id=$1", [id])).rows[0].n, 1);
-  eq((await as(C, "select * from auctions where id=$1", [id])).rows.length, 0, "visible para otros");
-  eq((await as(A, "select * from auctions where id=$1", [id])).rows.length, 1, "visible para el dueño");
+  eq((await as(C, "select id from auctions where id=$1", [id])).rows.length, 0, "visible para otros");
+  eq((await as(A, "select id from auctions where id=$1", [id])).rows.length, 1, "visible para el dueño");
 });
 
 console.log("\nFase 1: identidad, KYC, empresa y auditoría");
@@ -867,6 +874,31 @@ await ok("si alguien altera un registro (saltando la protección), se detecta", 
   await root("update audit_logs set details = '{\"forjado\":true}' where id=$1", [id]);
   await root("alter table audit_logs enable trigger audit_logs_no_change");
   eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, id);
+});
+
+
+console.log("\nAnonimato y tiempo real");
+await ok("nadie puede leer quién lidera o ganó (anónimo, comprador)", async () => {
+  const id = await mk();
+  await rejects("leader_id oculto (comprador)", () => as(B, "select leader_id from auctions where id=$1", [id]), "permission denied");
+  await rejects("winner_id oculto (anónimo)", () => as(null, "select winner_id from auctions where id=$1", [id]), "permission denied");
+  await rejects("select * también falla", () => as(C, "select * from auctions where id=$1", [id]), "permission denied");
+});
+await ok("auction_live refleja precio y estado sin reserva ni líder; my_auction_state es solo mío", async () => {
+  const id = await mk();
+  await as(B, "select place_bid($1, 110)", [id]);
+  const live = (await as(null, "select * from auction_live where auction_id=$1", [id])).rows[0];
+  eq(Object.keys(live).some((k) => /reserve|leader|winner_id/.test(k)), false);
+  eq(Number(live.current_price), 110); eq(live.bid_count, 1);
+  const st = (await as(B, "select * from my_auction_state($1)", [id])).rows[0];
+  const other = (await as(C, "select * from my_auction_state($1)", [id])).rows[0];
+  eq(st.i_lead, true); eq(other.i_lead, false); eq(other.i_won, false);
+  eq((await as(null, "select * from my_auction_state($1)", [id]).catch(() => ({ rows: [] }))).rows.length, 0);
+});
+await ok("public_profiles solo muestra a vendedores con publicación visible (no enumera usuarios)", async () => {
+  const all = (await root("select count(*)::int n from profiles")).rows[0].n;
+  const pub = (await as(null, "select id from public_profiles")).rows;
+  eq(pub.length < all, true);
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);

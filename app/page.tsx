@@ -57,7 +57,7 @@ export default async function Home() {
             </form>
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
               <Link href="/subastas" className="font-medium text-brand hover:underline">Explorar subastas →</Link>
-              <Link href={user ? "/panel/activos" : "/registro"} className="font-medium text-muted hover:text-ink">{user ? "Registrar un activo" : "Crear una cuenta"}</Link>
+              <Link href={user ? "/vender" : "/registro"} className="font-medium text-muted hover:text-ink">{user ? "Vender un activo" : "Crear una cuenta"}</Link>
             </div>
           </div>
         </div>
@@ -78,7 +78,7 @@ export default async function Home() {
 
       {none && (
         <section className="container-x mt-20">
-          <EmptyState title="Aún no hay subastas activas" hint="Cuando un vendedor verificado publique un activo aprobado, aparecerá aquí." href={user ? "/panel/activos" : "/registro"} cta={user ? "Registrar un activo" : "Crear una cuenta"} />
+          <EmptyState title="Aún no hay subastas activas" hint="Cuando un vendedor verificado publique un activo aprobado, aparecerá aquí." href={user ? "/vender" : "/registro"} cta={user ? "Vender un activo" : "Crear una cuenta"} />
         </section>
       )}
 

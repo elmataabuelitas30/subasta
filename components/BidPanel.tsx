@@ -7,10 +7,12 @@ import { ConfirmButton } from "./ConfirmButton";
 import { dateTime, money } from "@/lib/format";
 import type { Auction, BidRow } from "@/lib/types";
 
-type Live = Pick<Auction, "current_price" | "bid_count" | "ends_at" | "status" | "leader_id" | "winner_id" | "award_deadline">;
+type Live = Pick<Auction, "current_price" | "bid_count" | "ends_at" | "status" | "award_deadline" | "has_winner">;
+type Me = { i_lead: boolean; i_won: boolean };
 
 export function BidPanel({ auction, userId, initialBids }: { auction: Auction; userId: string | null; initialBids: BidRow[] }) {
   const [live, setLive] = useState<Live>(auction);
+  const [me, setMe] = useState<Me>({ i_lead: false, i_won: false });
   const [bids, setBids] = useState<BidRow[]>(initialBids);
   const [amount, setAmount] = useState("");
   const [err, setErr] = useState("");
@@ -26,17 +28,28 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
   const min = live.bid_count === 0 ? auction.start_price : Number(live.current_price) + Number(auction.min_increment);
   const now = useNow();
   const open = (live.status === "active" || live.status === "scheduled") && (now === 0 || new Date(live.ends_at).getTime() > now);
-  const iLead = !!userId && live.leader_id === userId;
+  const iLead = !!userId && me.i_lead;
 
   const refresh = useCallback(async () => {
     const sb = createClient();
-    const [{ data: a }, { data: b }] = await Promise.all([
-      sb.from("auctions").select("current_price,bid_count,ends_at,status,leader_id,winner_id,award_deadline").eq("id", auction.id).single(),
+    const [{ data: a }, { data: b }, { data: m }] = await Promise.all([
+      sb.from("auction_live").select("current_price,bid_count,ends_at,status,award_deadline,has_winner").eq("auction_id", auction.id).single(),
       sb.from("bid_history").select("*").eq("auction_id", auction.id).order("amount", { ascending: false }).limit(30),
+      userId ? sb.rpc("my_auction_state", { p_auction: auction.id }) : Promise.resolve({ data: null }),
     ]);
+    const st = (m as Me[] | null)?.[0];
+    if (st) setMe(st);
     if (a) setLive(a as Live);
     if (b) setBids(b as BidRow[]);
-  }, [auction.id]);
+  }, [auction.id, userId]);
+
+  // Mi estado en esta subasta (¿voy ganando? ¿gané?): solo yo puedo consultarlo.
+  useEffect(() => {
+    if (!userId) return;
+    let on = true;
+    createClient().rpc("my_auction_state", { p_auction: auction.id }).then(({ data }) => { const st = (data as Me[] | null)?.[0]; if (on && st) setMe(st); });
+    return () => { on = false; };
+  }, [auction.id, userId]);
 
   // Mi puja automática (solo yo puedo verla).
   const loadMax = useCallback(async () => {
@@ -56,7 +69,7 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
   useEffect(() => {
     const sb = createClient();
     const ch = sb.channel(`auction-${auction.id}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "auctions", filter: `id=eq.${auction.id}` },
+      .on("postgres_changes", { event: "*", schema: "public", table: "auction_live", filter: `auction_id=eq.${auction.id}` },
         (p) => { setLive(p.new as Live); setFlash((n) => n + 1); refresh(); loadMax(); })
       .subscribe();
     return () => { sb.removeChannel(ch); };
@@ -110,7 +123,7 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
 
   const pendingAward = live.status === "pending_award";
   const ended = !open;
-  const won = ended && !!userId && live.winner_id === userId;
+  const won = ended && !!userId && me.i_won;
 
   return (
     <div className="grid gap-5">
@@ -149,7 +162,7 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
             <Link href="/panel/operaciones" className="btn-accent mt-3 w-full">Ir al compromiso de compra</Link>
             </div>
           ) : ended ? (
-            <p className="text-sm text-muted">{live.winner_id ? "Esta subasta ya tiene ganador." : "Esta subasta terminó sin venta."}</p>
+            <p className="text-sm text-muted">{live.has_winner ? "Esta subasta ya tiene ganador." : "Esta subasta terminó sin venta."}</p>
           ) : !userId ? (
             <Link href={`/login?next=/subasta/${auction.id}`} className="btn-primary w-full">Ingresa para pujar</Link>
           ) : isSeller ? (

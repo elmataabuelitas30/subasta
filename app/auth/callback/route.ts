@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const nextRaw = searchParams.get("next") ?? "/panel";
-  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/panel";
+  const next = /^\/(?![\/\\])[^\r\n]*$/.test(nextRaw) ? nextRaw : "/panel";
 
   const sb = await createClient();
   let error: { message: string } | null = null;

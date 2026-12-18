@@ -7,7 +7,7 @@ export function Logo({ className = "" }: { className?: string }) {
   return (
     <Link href="/" className={`flex items-center gap-2 ${className}`} aria-label="Ingeserve S.A.S, inicio">
       <span className="flex h-7 w-7 items-center justify-center rounded-md bg-ink text-sm font-bold text-white">I</span>
-      <span className="text-[17px] font-semibold tracking-tight">Ingeserve<span className="ml-1 text-xs font-medium text-muted">S.A.S</span></span>
+      <span className="text-[17px] font-semibold tracking-tight">Ingeserve<span className="ml-1 hidden text-xs font-medium text-muted sm:inline">S.A.S</span></span>
     </Link>
   );
 }
@@ -32,27 +32,27 @@ export async function Navbar() {
   }
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/85 backdrop-blur-md">
-      <div className="container-x flex h-16 items-center gap-4 sm:gap-8">
+      <div className="container-x flex h-16 items-center gap-2 sm:gap-8">
         <Logo />
         <form action="/subastas" className="relative hidden max-w-md flex-1 md:block" role="search">
           <label htmlFor="nav-q" className="sr-only">Buscar subastas</label>
           <svg aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input id="nav-q" name="q" type="search" placeholder="Buscar excavadoras, generadores, camiones…" className="field !min-h-9 bg-surface pl-9 shadow-none" />
         </form>
-        <nav className="ml-auto flex items-center gap-1 text-sm sm:gap-2" aria-label="Principal">
-          <Link href="/subastas" className="rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink">Subastas</Link>
+        <nav className="ml-auto flex items-center gap-0.5 whitespace-nowrap text-[13px] sm:gap-2 sm:text-sm" aria-label="Principal">
+          <Link href="/subastas" className="rounded-md px-2 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:px-3">Subastas</Link>
           {user ? (
             <>
               <Link href="/vender" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:block">Vender</Link>
               <NotifBell key={unread} userId={user.id} initial={unread} />
               {isAdmin && <Link href="/admin" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink md:block">Administración</Link>}
               <Link href="/panel" className="btn-ghost !min-h-9 max-w-[9rem] truncate">{name.split(" ")[0] || "Mi panel"}</Link>
-              <form action={signOut}><button className="rounded-md px-3 py-2 text-muted hover:text-ink" type="submit">Salir</button></form>
+              <form action={signOut}><button className="rounded-md px-2 py-2 text-muted hover:text-ink sm:px-3" type="submit">Salir</button></form>
             </>
           ) : (
             <>
-              <Link href="/login" className="rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink">Ingresar</Link>
-              <Link href="/registro" className="btn-primary !min-h-9">Crear cuenta</Link>
+              <Link href="/login" className="rounded-md px-2 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:px-3">Ingresar</Link>
+              <Link href="/registro" className="btn-primary !min-h-9 !px-3" aria-label="Crear cuenta"><span className="sm:hidden">Registro</span><span className="hidden sm:inline">Crear cuenta</span></Link>
             </>
           )}
         </nav>

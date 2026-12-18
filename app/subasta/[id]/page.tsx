@@ -25,6 +25,9 @@ export default async function Page({ params }: Props) {
   const sb = await createClient();
   const { data: u } = await sb.auth.getUser();
   const userId = u.user?.id ?? null;
+  // Solo «sí/no»: el valor de la reserva es privado. Si la migración 0014 aún no se aplicó, la fila simplemente no se muestra.
+  const { data: rs } = await sb.from("auctions").select("has_reserve").eq("id", a.id).maybeSingle();
+  const hasReserve = (rs as { has_reserve?: boolean } | null)?.has_reserve;
   const [cats, { data: seller }, { data: bids }, { data: fol }] = await Promise.all([
     getCategories(),
     sb.from("public_profiles").select("full_name, avatar_url").eq("id", a.seller_id).single(),
@@ -75,7 +78,7 @@ export default async function Page({ params }: Props) {
           <div className="card grid gap-2 p-5 text-sm">
             <div className="flex justify-between"><span className="text-muted">Precio inicial</span><span className="font-semibold">{money(a.start_price)}</span></div>
             <div className="flex justify-between"><span className="text-muted">Incremento mínimo</span><span className="font-semibold">{money(a.min_increment)}</span></div>
-            <div className="flex justify-between"><span className="text-muted">Precio de reserva</span><span className="font-semibold">{a.reserve_price ? "Sí" : "Sin reserva"}</span></div>
+            {hasReserve !== undefined && <div className="flex justify-between"><span className="text-muted">Precio de reserva</span><span className="font-semibold">{hasReserve ? "Sí" : "Sin reserva"}</span></div>}
             <div className="flex justify-between"><span className="text-muted">Inicio</span><span className="font-semibold">{dateTime(a.starts_at)}</span></div>
           </div>
           {userId !== a.seller_id && <FollowButton auctionId={a.id} initial={!!fol?.length} loggedIn={!!userId} />}
