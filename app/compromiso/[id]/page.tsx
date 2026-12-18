@@ -43,7 +43,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <p className="mt-1 text-sm text-muted">{snap.auction.title} · versión {doc.version} · <span className="font-mono text-xs">{id}</span></p>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <span className="rounded-full bg-ink px-3 py-1 text-sm font-medium text-white">{ORDER_STATUS[o.status]}</span>
+        <span className="rounded-full bg-ink px-3 py-1 text-sm font-medium text-paper">{ORDER_STATUS[o.status]}</span>
         {broken && <span className="text-sm text-hot">Revisa el historial para ver el motivo.</span>}
       </div>
       <ol className="mt-5 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4 lg:grid-cols-8">

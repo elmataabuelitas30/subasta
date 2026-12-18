@@ -2,11 +2,12 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions/auth";
 import { NotifBell } from "./NotifBell";
+import { ThemeToggle } from "./ThemeControls";
 
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <Link href="/" className={`flex items-center gap-2 ${className}`} aria-label="Ingeserve S.A.S, inicio">
-      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-ink text-sm font-bold text-white">I</span>
+      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-ink text-sm font-bold text-paper">I</span>
       <span className="text-[17px] font-semibold tracking-tight">Ingeserve<span className="ml-1 hidden text-xs font-medium text-muted sm:inline">S.A.S</span></span>
     </Link>
   );
@@ -31,7 +32,7 @@ export async function Navbar() {
     name = p?.full_name ?? "";
   }
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur-md">
       <div className="container-x flex h-16 items-center gap-2 sm:gap-8">
         <Logo />
         <form action="/subastas" className="relative hidden max-w-md flex-1 md:block" role="search">
@@ -42,6 +43,7 @@ export async function Navbar() {
         <nav className="ml-auto flex items-center gap-0.5 whitespace-nowrap text-[13px] sm:gap-2 sm:text-sm" aria-label="Principal">
           <Link href="/subastas" className="rounded-md px-2 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:px-3">Subastas</Link>
           <Link href="/asistente" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:block">Asistente</Link>
+          <ThemeToggle loggedIn={!!user} />
           {user ? (
             <>
               <Link href="/vender" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:block">Vender</Link>

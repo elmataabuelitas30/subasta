@@ -1,38 +1,64 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Paleta sobria: blanco, grises, tinta oscura y un único azul corporativo de acento. */
+/* Sistema de temas centralizado: todo color sale de estas variables. El tema oscuro solo las redefine (clase .dark en <html>). */
+:root {
+  --c-page: #ffffff; --c-paper: #ffffff; --c-surface: #f7f8fa; --c-line: #e5e9f0;
+  --c-ink: #0f172a; --c-muted: #64748b;
+  --c-brand: #2447d6; --c-brand-btn: #2447d6; --c-brand-dark: #1b38ab; --c-brand-soft: #eef2ff;
+  --c-hot: #b42318; --c-ok: #067647;
+  --c-skel-a: #eef0f4; --c-skel-b: #f6f7f9;
+  color-scheme: light;
+}
+.dark {
+  --c-page: #0f1319; --c-paper: #171c24; --c-surface: #1e2530; --c-line: #2b3340;
+  --c-ink: #e8ecf2; --c-muted: #9aa5b4;
+  --c-brand: #7c9bff; --c-brand-btn: #3b5bdb; --c-brand-dark: #2f4cc0; --c-brand-soft: #1c2647;
+  --c-hot: #f87171; --c-ok: #4ade80;
+  --c-skel-a: #1e2530; --c-skel-b: #28313f;
+  --color-red-50: #3b1a1f; --color-green-50: #12301f; --color-amber-50: #3a2e12;
+  --color-amber-800: #fcd34d; --color-amber-900: #fde68a; --color-amber-300: #a16207;
+  color-scheme: dark;
+}
 @theme inline {
-  --color-brand: #2447d6;
-  --color-brand-dark: #1b38ab;
-  --color-brand-soft: #eef2ff;
-  --color-ink: #0f172a;
-  --color-muted: #64748b;
-  --color-line: #e5e9f0;
-  --color-surface: #f7f8fa;
-  --color-hot: #b42318;
-  --color-ok: #067647;
+  --color-page: var(--c-page);
+  --color-paper: var(--c-paper);
+  --color-brand: var(--c-brand);
+  --color-brand-btn: var(--c-brand-btn);
+  --color-brand-dark: var(--c-brand-dark);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-surface: var(--c-surface);
+  --color-hot: var(--c-hot);
+  --color-ok: var(--c-ok);
   --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
 html { scroll-behavior: smooth; }
-body { background: #fff; color: var(--color-ink); font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
+body { background: var(--c-page); color: var(--c-ink); font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
 h1, h2, h3 { letter-spacing: -0.02em; }
 
 @utility btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition duration-150 disabled:cursor-not-allowed disabled:opacity-50; }
-@utility btn-primary { @apply btn bg-ink text-white shadow-sm hover:bg-brand active:scale-[.99]; }
-@utility btn-accent { @apply btn bg-brand text-white shadow-sm hover:bg-brand-dark active:scale-[.99]; }
-@utility btn-ghost { @apply btn border border-line bg-white text-ink shadow-sm hover:border-ink/30 hover:bg-surface; }
-@utility btn-danger { @apply btn border border-hot/25 bg-white text-hot hover:bg-hot hover:text-white; }
-@utility field { @apply block min-h-10 w-full rounded-lg border border-line bg-white px-3 text-[15px] text-ink shadow-sm placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20; }
+@utility btn-primary { @apply btn bg-ink text-paper shadow-sm hover:bg-brand-btn hover:text-white active:scale-[.99]; }
+@utility btn-accent { @apply btn bg-brand-btn text-white shadow-sm hover:bg-brand-dark active:scale-[.99]; }
+@utility btn-ghost { @apply btn border border-line bg-paper text-ink shadow-sm hover:border-ink/30 hover:bg-surface; }
+@utility btn-danger { @apply btn border border-hot/25 bg-paper text-hot hover:bg-hot hover:text-page; }
+@utility field { @apply block min-h-10 w-full rounded-lg border border-line bg-paper px-3 text-[15px] text-ink shadow-sm placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20; }
 @utility label { @apply mb-1.5 block text-sm font-medium text-ink; }
-@utility card { @apply rounded-xl border border-line bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]; }
+@utility card { @apply rounded-xl border border-line bg-paper shadow-[0_1px_2px_rgba(15,23,42,.04)]; }
 @utility container-x { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
 @utility eyebrow { @apply text-xs font-semibold uppercase tracking-wider text-brand; }
+
+/* Transición suave solo al cambiar de tema (la clase se quita enseguida) */
+html.theme-anim, html.theme-anim * { transition: background-color .2s, color .2s, border-color .2s !important; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .3s ease-out both; }
 @keyframes flash { 0% { background: var(--color-brand-soft); } 100% { background: transparent; } }
 .flash { animation: flash 1.2s ease-out; }
 @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
-.skeleton { background: linear-gradient(90deg, #eef0f4 25%, #f6f7f9 37%, #eef0f4 63%); background-size: 800px 100%; animation: shimmer 1.4s infinite linear; border-radius: 8px; }
+.skeleton { background: linear-gradient(90deg, var(--c-skel-a) 25%, var(--c-skel-b) 37%, var(--c-skel-a) 63%); background-size: 800px 100%; animation: shimmer 1.4s infinite linear; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .rise, .flash, .skeleton { animation: none; } html { scroll-behavior: auto; } }

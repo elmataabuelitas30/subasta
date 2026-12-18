@@ -41,7 +41,7 @@ export function PdfViewer({ src, downloadHref, filename }: { src: string; downlo
 
   return (
     <div>
-      <div className="sticky top-0 z-10 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/95 px-4 py-3 backdrop-blur">
+      <div className="sticky top-0 z-10 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper/95 px-4 py-3 backdrop-blur">
         <div className="flex items-center gap-2" role="group" aria-label="Zoom">
           <button type="button" className="btn-ghost !min-h-9 !px-3" aria-label="Alejar" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))}>−</button>
           <span className="w-12 text-center text-sm tabular-nums">{Math.round(zoom * 100 / 1.2)}%</span>

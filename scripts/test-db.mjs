@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -947,6 +947,15 @@ await ok("retirar el permiso borra el perfil aprendido", async () => {
 await ok("estadísticas de mis publicaciones: solo las mías", async () => {
   eq((await as(A, "select * from my_listing_stats()")).rows.length > 0, true);
   eq((await as(C, "select * from my_listing_stats()")).rows.length, 0);
+});
+
+console.log("\nApariencia (tema)");
+await ok("cada usuario guarda su tema; valores inválidos y anónimos se rechazan", async () => {
+  await as(B, "select set_theme('dark')");
+  eq((await root("select theme from profiles where id=$1", [B])).rows[0].theme, "dark");
+  eq((await root("select theme from profiles where id=$1", [C])).rows[0].theme, null);
+  let bad = false; try { await as(B, "select set_theme('rojo')"); } catch { bad = true; } eq(bad, true);
+  let anon = false; try { await as(null, "select set_theme('dark')"); } catch { anon = true; } eq(anon, true);
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);

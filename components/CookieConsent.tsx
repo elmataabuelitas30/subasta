@@ -52,7 +52,7 @@ export function CookieConsent() {
 
   if (!ready || !open) return null;
   return (
-    <div role="dialog" aria-modal="false" aria-labelledby="ck-title" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-xl border border-line bg-white p-5 shadow-[0_12px_40px_rgba(15,23,42,.18)] sm:bottom-5">
+    <div role="dialog" aria-modal="false" aria-labelledby="ck-title" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-xl border border-line bg-paper p-5 shadow-[0_12px_40px_rgba(15,23,42,.18)] sm:bottom-5">
       <h2 id="ck-title" className="font-semibold">Tu privacidad en Ingeserve</h2>
       <p className="mt-1 text-sm leading-relaxed text-muted">
         Usamos cookies necesarias para que la plataforma funcione. Las demás (preferencias, analíticas y marketing) están desactivadas y solo se activan si tú lo autorizas. Puedes cambiar tu decisión cuando quieras. Más información en la{" "}

@@ -27,8 +27,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <h1 className="text-2xl font-semibold">Solicitudes de vendedor</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">Nadie publica ni crea subastas hasta que apruebes su solicitud. Antes de aprobar, la verificación de identidad del usuario debe estar aprobada (<Link href="/admin/verificaciones" className="font-medium text-brand underline">Verificaciones</Link>). Cada decisión queda en la auditoría y se notifica.</p>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          <Link href="/admin/vendedores" className={`rounded-full border px-3 py-1 ${!estado ? "border-ink bg-ink text-white" : "border-line"}`}>Todas</Link>
-          {ORDER.map((s) => <Link key={s} href={`/admin/vendedores?estado=${s}`} className={`rounded-full border px-3 py-1 ${estado === s ? "border-ink bg-ink text-white" : "border-line"}`}>{SELLER_STATUS[s]}</Link>)}
+          <Link href="/admin/vendedores" className={`rounded-full border px-3 py-1 ${!estado ? "border-ink bg-ink text-paper" : "border-line"}`}>Todas</Link>
+          {ORDER.map((s) => <Link key={s} href={`/admin/vendedores?estado=${s}`} className={`rounded-full border px-3 py-1 ${estado === s ? "border-ink bg-ink text-paper" : "border-line"}`}>{SELLER_STATUS[s]}</Link>)}
         </div>
       </div>
       {!rows.length && <p className="text-sm text-muted">No hay solicitudes en este estado.</p>}

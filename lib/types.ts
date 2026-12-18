@@ -53,6 +53,7 @@ export type Profile = {
   phone: string | null;
   city: string | null;
   avatar_url: string | null;
+  theme?: "light" | "dark" | "system" | null;
   role: "user" | "admin";
   suspended: boolean;
   person_type: "natural" | "juridica";

@@ -27,7 +27,7 @@ export function SellerRequestForm({ init, edit }: { init: { legal_name: string; 
       <div><label className="label" htmlFor="sr-co">Información empresarial (si corresponde)</label><textarea id="sr-co" name="company_info" className="field min-h-20 py-2" defaultValue={init.company} maxLength={2000} placeholder="Actividad, años de operación, sedes…" /></div>
       <div><label className="label" htmlFor="sr-as">Activos que deseas comercializar</label><textarea id="sr-as" name="assets_info" className="field min-h-28 py-2" defaultValue={init.assets} required minLength={10} maxLength={3000} placeholder="Tipo de maquinaria, marcas, cantidades aproximadas, ubicación…" /></div>
       <div><label className="label" htmlFor="sr-ms">Mensaje para el equipo (opcional)</label><textarea id="sr-ms" name="message" className="field min-h-16 py-2" defaultValue={init.message} maxLength={2000} /></div>
-      {!edit && <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="confirm" className="mt-1 size-4 accent-[#2447d6]" required defaultChecked={false} /><span>Declaro que la información es verídica y autorizo su revisión por INGESERVE S.A.S.</span></label>}
+      {!edit && <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="confirm" className="mt-1 size-4 accent-brand-btn" required defaultChecked={false} /><span>Declaro que la información es verídica y autorizo su revisión por INGESERVE S.A.S.</span></label>}
       <div className="flex flex-wrap items-center gap-3"><button className="btn-primary" disabled={pending}>{pending ? "Enviando…" : edit ? "Enviar información adicional" : "Enviar solicitud"}</button><Msg r={r} /></div>
     </form>
   );

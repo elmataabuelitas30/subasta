@@ -25,7 +25,7 @@ export function SidebarShell({ title, subtitle, groups, action, children }: {
                 {g.label && <p className="mb-1 mt-1 hidden px-3 text-[11px] font-semibold uppercase tracking-wider text-muted lg:block">{g.label}</p>}
                 {g.items.map((i) => (
                   <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined}
-                    className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${active(i) ? "bg-ink text-white" : "text-muted hover:bg-surface hover:text-ink"}`}>{i.label}</Link>
+                    className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${active(i) ? "bg-ink text-paper" : "text-muted hover:bg-surface hover:text-ink"}`}>{i.label}</Link>
                 ))}
               </div>
             ))}

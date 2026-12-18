@@ -61,12 +61,12 @@ function DataAuthorization({ c }: { c: CompanyInfo }) {
         <p className="mt-2"><strong className="text-ink">Cómo ejercerlos:</strong> desde tu cuenta, en «Privacidad y datos personales», o por el canal de contacto indicado arriba. Cada solicitud queda registrada.</p>
         <p className="mt-2">Política completa: <Link href="/legal/privacidad" target="_blank" className="font-semibold text-brand underline">política de tratamiento de datos personales</Link>. Borrador sujeto a revisión jurídica.</p>
       </div>
-      <label className="flex items-start gap-2.5"><input type="checkbox" name="accept_data_auth" required defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" />
+      <label className="flex items-start gap-2.5"><input type="checkbox" name="accept_data_auth" required defaultChecked={false} className="mt-1 size-4 accent-brand-btn" />
         <span><strong>Obligatoria.</strong> He leído la política de tratamiento de datos personales y autorizo el tratamiento necesario para crear y administrar mi cuenta.</span></label>
       <div className="grid gap-2 border-t border-line pt-3">
         <p className="text-xs font-medium text-muted">Opcionales — independientes y voluntarias; no afectan tu registro.</p>
-        <label className="flex items-start gap-2.5"><input type="checkbox" name="marketing_comms" defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" /><span>Quiero recibir comunicaciones comerciales de INGESERVE S.A.S.</span></label>
-        <label className="flex items-start gap-2.5"><input type="checkbox" name="marketing_ads" defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" /><span>Autorizo el uso de mis datos para publicidad y ofertas personalizadas.</span></label>
+        <label className="flex items-start gap-2.5"><input type="checkbox" name="marketing_comms" defaultChecked={false} className="mt-1 size-4 accent-brand-btn" /><span>Quiero recibir comunicaciones comerciales de INGESERVE S.A.S.</span></label>
+        <label className="flex items-start gap-2.5"><input type="checkbox" name="marketing_ads" defaultChecked={false} className="mt-1 size-4 accent-brand-btn" /><span>Autorizo el uso de mis datos para publicidad y ofertas personalizadas.</span></label>
       </div>
     </section>
   );
@@ -93,7 +93,7 @@ export function RegisterForm({ company = {} }: { company?: CompanyInfo }) {
         <legend className="label">Tipo de cuenta</legend>
         {([["natural", "Persona natural"], ["juridica", "Empresa (persona jurídica)"]] as const).map(([val, lbl]) => (
           <label key={val} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-sm font-semibold ${type === val ? "border-brand bg-brand-soft text-brand" : "border-line"}`}>
-            <input type="radio" name="person_type" value={val} checked={type === val} onChange={() => setType(val)} className="accent-[#2447d6]" />{lbl}
+            <input type="radio" name="person_type" value={val} checked={type === val} onChange={() => setType(val)} className="accent-brand-btn" />{lbl}
           </label>
         ))}
       </fieldset>
@@ -124,7 +124,7 @@ export function RegisterForm({ company = {} }: { company?: CompanyInfo }) {
       <p id="pw-hint" className="-mt-2 text-xs text-muted">Mínimo 8 caracteres, con letras y números.</p>
       <P id="confirm" label="Confirmar contraseña" autoComplete="new-password" required minLength={8} />
       <p className="rounded-lg bg-surface p-3.5 text-sm text-muted">Tu cuenta nace como <strong className="text-ink">comprador</strong>: podrás ver subastas, ofertar y comprar. Si luego quieres vender, solicita la cuenta de vendedor desde tu panel; INGESERVE debe aprobarla expresamente.</p>
-      <label className="flex items-start gap-2.5 rounded-lg bg-surface p-3.5 text-sm"><input type="checkbox" name="accept_terms" required defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" />
+      <label className="flex items-start gap-2.5 rounded-lg bg-surface p-3.5 text-sm"><input type="checkbox" name="accept_terms" required defaultChecked={false} className="mt-1 size-4 accent-brand-btn" />
         <span>Acepto los <Link href="/legal/condiciones" target="_blank" className="font-semibold text-brand underline">términos y condiciones</Link>.</span></label>
       <DataAuthorization c={company} />
       <Msg s={s} />

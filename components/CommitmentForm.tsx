@@ -20,7 +20,7 @@ export function CommitmentForm({ orderId, role }: { orderId: string; role: "buye
         {buyer ? DECLARATION : "Declaro que he leído el compromiso formal de compraventa y acepto las condiciones de esta operación como vendedor, comprometiéndome a entregar el activo conforme a lo descrito."}
       </div>
       <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#2447d6]" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-brand-btn" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
         <span>He leído el documento completo y acepto sus condiciones{buyer ? " y me comprometo a comprar" : ""}.</span>
       </label>
       <button className="btn-accent !min-h-12 text-[15px]" disabled={!checked || pending} type="submit">

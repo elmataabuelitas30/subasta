@@ -31,7 +31,7 @@ export function AuctionCard({ a, categoryName }: { a: Auction; categoryName?: st
             <Countdown endsAt={a.ends_at} className="text-sm font-medium" />
           </div>
         </div>
-        <span className="mt-3 inline-flex min-h-9 items-center justify-center rounded-lg border border-line text-sm font-medium transition group-hover:bg-ink group-hover:text-white">Ver y participar</span>
+        <span className="mt-3 inline-flex min-h-9 items-center justify-center rounded-lg border border-line text-sm font-medium transition group-hover:bg-ink group-hover:text-paper">Ver y participar</span>
       </div>
     </Link>
   );

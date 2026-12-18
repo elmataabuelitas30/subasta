@@ -27,7 +27,7 @@ export function NotifBell({ userId, initial }: { userId: string; initial: number
         {count > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-hot px-1.5 text-center text-[11px] font-bold leading-5 text-white">{count > 9 ? "9+" : count}</span>}
       </Link>
       {toast && (
-        <div role="status" className="rise fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-line bg-white p-4 shadow-xl">
+        <div role="status" className="rise fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-line bg-paper p-4 shadow-xl">
           <p className="font-semibold">{toast.title}</p>
           <p className="mt-1 text-sm text-muted">{toast.body}</p>
         </div>

@@ -45,7 +45,7 @@ export default async function Home() {
     <>
       <section className="relative overflow-hidden border-b border-line bg-surface">
         {hasHero && <img src="/hero.jpg" alt="Maquinaria industrial" className="absolute inset-0 h-full w-full object-cover" />}
-        {hasHero && <div className="absolute inset-0 bg-gradient-to-r from-white via-white/85 to-white/10" aria-hidden />}
+        {hasHero && <div className="absolute inset-0 bg-gradient-to-r from-paper via-paper/85 to-paper/10" aria-hidden />}
         <div className="container-x relative py-20 sm:py-28">
           <div className="max-w-2xl">
             <p className="eyebrow mb-4">Subastas de activos industriales</p>
@@ -68,7 +68,7 @@ export default async function Home() {
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {cats.map((c) => (
             <li key={c.slug}>
-              <Link href={`/subastas?category=${c.slug}`} className="flex h-full flex-col items-center gap-3 rounded-xl border border-line bg-white px-3 py-5 text-center text-sm font-medium transition hover:border-ink/25 hover:shadow-[0_8px_24px_rgba(15,23,42,.06)]">
+              <Link href={`/subastas?category=${c.slug}`} className="flex h-full flex-col items-center gap-3 rounded-xl border border-line bg-paper px-3 py-5 text-center text-sm font-medium transition hover:border-ink/25 hover:shadow-[0_8px_24px_rgba(15,23,42,.06)]">
                 <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface text-ink"><CategoryIcon slug={c.slug} /></span>
                 <span className="leading-snug">{names[c.slug]}</span>
               </Link>

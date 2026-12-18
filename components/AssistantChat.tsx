@@ -32,7 +32,7 @@ export function AssistantChat({ loggedIn }: { loggedIn: boolean }) {
       <div className="card flex max-h-[62vh] min-h-[22rem] flex-col gap-4 overflow-y-auto p-4 sm:p-5" aria-live="polite">
         {msgs.map((m, i) => (
           <div key={i} className={m.from === "me" ? "ml-auto max-w-[85%]" : "max-w-full"}>
-            <p className={`whitespace-pre-line rounded-2xl px-4 py-2.5 text-sm ${m.from === "me" ? "bg-ink text-white" : "bg-surface"}`}>{m.text}</p>
+            <p className={`whitespace-pre-line rounded-2xl px-4 py-2.5 text-sm ${m.from === "me" ? "bg-ink text-paper" : "bg-surface"}`}>{m.text}</p>
             {!!m.cards?.length && (
               <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                 {m.cards.map((c) => (
@@ -43,7 +43,7 @@ export function AssistantChat({ loggedIn }: { loggedIn: boolean }) {
                       <p className="mt-0.5 font-semibold">{money(c.price)}</p>
                       <p className="text-xs text-muted">{c.status === "scheduled" ? `Inicia ${new Date(c.startsAt).toLocaleDateString("es-CO")}` : `Cierra ${new Date(c.endsAt).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })}`} · {c.bids} {c.bids === 1 ? "puja" : "pujas"}{c.city ? ` · ${c.city}` : ""}</p>
                       {c.reason && <p className="mt-1 text-xs font-medium text-brand">{c.reason}</p>}
-                      <label className="mt-1.5 flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" className="size-3.5 accent-[#2447d6]" checked={sel.some((x) => x.id === c.id)} onChange={() => toggle(c)} />Comparar</label>
+                      <label className="mt-1.5 flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" className="size-3.5 accent-brand-btn" checked={sel.some((x) => x.id === c.id)} onChange={() => toggle(c)} />Comparar</label>
                     </div>
                   </li>
                 ))}
