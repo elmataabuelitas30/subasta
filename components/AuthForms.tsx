@@ -35,7 +35,7 @@ export function LoginForm({ next }: { next?: string }) {
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
-      <F id="email" label="Correo electrónico" type="email" autoComplete="email" required />
+      <F id="email" label="Correo electrónico" type="email" autoComplete="email" required defaultValue={s?.values?.email} />
       <P id="password" label="Contraseña" autoComplete="current-password" required />
       <Msg s={s} />
       <Submit pending={pending}>Ingresar</Submit>
@@ -49,11 +49,11 @@ export function RegisterForm() {
   if (s?.ok) return <Msg s={s} />;
   return (
     <form action={action} className="grid gap-4">
-      <F id="full_name" label="Nombre completo" autoComplete="name" required minLength={2} />
-      <F id="email" label="Correo electrónico" type="email" autoComplete="email" required />
+      <F id="full_name" label="Nombre completo" autoComplete="name" required minLength={2} defaultValue={s?.values?.full_name} />
+      <F id="email" label="Correo electrónico" type="email" autoComplete="email" required defaultValue={s?.values?.email} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <F id="phone" label="Teléfono (opcional)" type="tel" autoComplete="tel" />
-        <F id="city" label="Ciudad (opcional)" autoComplete="address-level2" />
+        <F id="phone" label="Teléfono (opcional)" type="tel" autoComplete="tel" defaultValue={s?.values?.phone} />
+        <F id="city" label="Ciudad (opcional)" autoComplete="address-level2" defaultValue={s?.values?.city} />
       </div>
       <P id="password" label="Contraseña" autoComplete="new-password" required minLength={8} aria-describedby="pw-hint" />
       <p id="pw-hint" className="-mt-2 text-xs text-muted">Mínimo 8 caracteres, con letras y números.</p>

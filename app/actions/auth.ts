@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type FormState = { error?: string; ok?: string } | undefined;
+export type FormState = { error?: string; ok?: string; values?: Record<string, string> } | undefined;
 
 async function siteUrl() {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
@@ -29,36 +29,38 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
   const full_name = str(f, "full_name"), email = str(f, "email").toLowerCase();
   const password = String(f.get("password") ?? ""), confirm = String(f.get("confirm") ?? "");
   const phone = str(f, "phone"), city = str(f, "city");
-  if (full_name.length < 2) return { error: "Escribe tu nombre completo." };
-  if (!EMAIL.test(email)) return { error: "Escribe un correo válido." };
-  if (password.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres." };
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return { error: "Usa letras y números en la contraseña." };
-  if (password !== confirm) return { error: "Las contraseñas no coinciden." };
-  if (phone && !/^[0-9+\s()-]{7,20}$/.test(phone)) return { error: "El teléfono no es válido." };
+  const values = { full_name, email, phone, city };
+  if (full_name.length < 2) return { error: "Escribe tu nombre completo.", values };
+  if (!EMAIL.test(email)) return { error: "Escribe un correo válido.", values };
+  if (password.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres.", values };
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return { error: "Usa letras y números en la contraseña.", values };
+  if (password !== confirm) return { error: "Las contraseñas no coinciden.", values };
+  if (phone && !/^[0-9+\s()-]{7,20}$/.test(phone)) return { error: "El teléfono no es válido.", values };
 
   const sb = await createClient();
   const { data, error } = await sb.auth.signUp({
     email, password,
     options: { data: { full_name, phone, city }, emailRedirectTo: `${await siteUrl()}/auth/callback?next=/panel` },
   });
-  if (error) return { error: authError(error.message) };
+  if (error) return { error: authError(error.message), values };
   // Correo ya registrado (Supabase no lo revela): identities vacío.
-  if (data.user && data.user.identities?.length === 0) return { error: "Ya existe una cuenta con ese correo." };
+  if (data.user && data.user.identities?.length === 0) return { error: "Ya existe una cuenta con ese correo.", values };
   if (data.session) redirect("/panel");
   return { ok: `Te enviamos un correo a ${email}. Ábrelo y confirma tu cuenta para poder ingresar.` };
 }
 
 export async function signIn(_: FormState, f: FormData): Promise<FormState> {
   const email = str(f, "email").toLowerCase(), password = String(f.get("password") ?? "");
-  if (!EMAIL.test(email) || !password) return { error: "Escribe tu correo y contraseña." };
+  const values = { email };
+  if (!EMAIL.test(email) || !password) return { error: "Escribe tu correo y contraseña.", values };
   const sb = await createClient();
   const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) return { error: authError(error.message) };
+  if (error) return { error: authError(error.message), values };
   const { data: u } = await sb.auth.getUser();
   const { data: p } = await sb.from("profiles").select("suspended").eq("id", u.user!.id).single();
   if (p?.suspended) {
     await sb.auth.signOut();
-    return { error: "Tu cuenta está suspendida. Contacta a soporte." };
+    return { error: "Tu cuenta está suspendida. Contacta a soporte.", values };
   }
   redirect(safeNext(str(f, "next")));
 }
