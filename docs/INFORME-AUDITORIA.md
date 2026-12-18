@@ -8,8 +8,8 @@ Hay dos fuentes: pruebas propias (API con clave anónima, rutas sin sesión, nav
 
 | ID | Error | Ubicación | Gravedad | Estado / solución |
 |---|---|---|---|---|
-| BUG-001 | `reserve_price` (mínimo secreto del vendedor) legible por cualquiera con la API (`GET /rest/v1/auctions?select=reserve_price`). Permitía pujar justo hasta el mínimo. | Tabla `auctions` | **Crítico** | Corregido en `0014_ocultar_reserva.sql` (permiso por columna, `has_reserve`, `my_reserve_price()`). **Pendiente de aplicar en Supabase.** |
-| BUG-002 | El canal de tiempo real publicaba la fila completa de `auctions` (con `reserve_price`): Realtime filtra por RLS, no por columnas. | `BidPanel`, publicación `supabase_realtime` | **Crítico** | Corregido en `0015`: se publica `auction_live` (precio, pujas, cierre, estado) y `auctions` deja de publicarse. Por revisión; NO PROBADO con dos clientes reales. **Pendiente de aplicar.** |
+| BUG-001 | `reserve_price` (mínimo secreto del vendedor) legible por cualquiera con la API (`GET /rest/v1/auctions?select=reserve_price`). Permitía pujar justo hasta el mínimo. | Tabla `auctions` | **Crítico** | Corregido en `0014_ocultar_reserva.sql` (permiso por columna, `has_reserve`, `my_reserve_price()`). Aplicado en Supabase y verificado con la clave anónima (`permission denied` al pedir `reserve_price`). |
+| BUG-002 | El canal de tiempo real publicaba la fila completa de `auctions` (con `reserve_price`): Realtime filtra por RLS, no por columnas. | `BidPanel`, publicación `supabase_realtime` | **Crítico** | Corregido en `0015`: se publica `auction_live` (precio, pujas, cierre, estado) y `auctions` deja de publicarse. Aplicado; la publicación `supabase_realtime` ahora solo contiene `auction_live` y `notifications`. NO PROBADO con dos clientes reales. |
 | BUG-003 | `leader_id` y `winner_id` públicos: cruzados con `public_profiles` revelaban el nombre del postor (rompe el anonimato). | `auctions`, `public_profiles` | **Alto** | Corregido en `0015`: columnas ocultas; `my_auction_state()`, `my_won_auctions()`, etc. devuelven solo lo propio. App actualizada (`BidPanel`, panel, operaciones). |
 | BUG-004 | `public_profiles` listaba nombre e id de todos los usuarios (enumeración de datos personales). | Vista `public_profiles` | **Alto** | Corregido en `0015`: solo vendedores con publicación visible. |
 | BUG-005 | La aprobación de la verificación concedía el rol de vendedor automáticamente si el usuario marcó «quiero vender». | Trigger `profile_after_update` | **Alto** | Corregido en `0013` (aplicado): el rol solo se concede con `review_seller('approve')`. |
@@ -36,7 +36,6 @@ Ejecutadas y exitosas:
 
 ## NO PROBADO (no pude ejecutarlo)
 
-- Aplicar `0014` y `0015` en Supabase: la sesión del panel de Supabase caducó y no puedo iniciarla yo. Hasta aplicarlas, las páginas de subastas del entorno local fallarán (la app ya espera `has_winner` y `auction_live`).
 - Pujas simultáneas con varios navegadores y el tiempo real de extremo a extremo.
 - Compras reales: no hay subastas con ganador en la base real; el PDF de un compromiso real y su QR no se han visto.
 - Registro de un usuario nuevo, correo de verificación, recuperación de contraseña, fuerza bruta en el login, manipulación de cookies de sesión.
