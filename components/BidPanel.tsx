@@ -144,7 +144,10 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
               <p className="rounded-lg bg-brand-soft px-4 py-3 text-sm font-semibold text-brand">Tu oferta es la mejor, pero está pendiente de la aprobación del vendedor. Te avisaremos su decisión.</p>
             ) : <p className="text-sm text-muted">La subasta cerró y el vendedor está decidiendo sobre la mejor oferta.</p>
           ) : won ? (
-            <p className="rounded-lg bg-green-50 px-4 py-3 font-semibold text-ok">¡Ganaste esta subasta! El vendedor se pondrá en contacto contigo.</p>
+            <div>
+            <p className="rounded-lg bg-green-50 px-4 py-3 font-semibold text-ok">¡Ganaste esta subasta! Revisa y acepta el compromiso de compraventa para continuar.</p>
+            <Link href="/panel/operaciones" className="btn-accent mt-3 w-full">Ir al compromiso de compra</Link>
+            </div>
           ) : ended ? (
             <p className="text-sm text-muted">{live.winner_id ? "Esta subasta ya tiene ganador." : "Esta subasta terminó sin venta."}</p>
           ) : !userId ? (

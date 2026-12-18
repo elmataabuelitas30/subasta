@@ -6,7 +6,7 @@ Toda la lógica crítica (pujas, cierre, permisos, anti-fraude) vive en **Postgr
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql`, `0006_supabase_fase2.sql` y `0007_fase3_motor.sql` y `0008_ubicacion_subasta.sql`.
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql`, `0006_supabase_fase2.sql` y `0007_fase3_motor.sql` `0008_ubicacion_subasta.sql`, `0009_fase45_compromiso.sql` y `0010_supabase_fase45.sql`.
    (`0002` crea los buckets de fotos, activa Realtime y programa el cierre con `pg_cron`; `0004` crea el bucket privado de documentos de verificación.)
 3. En **Authentication → URL Configuration** pon `http://localhost:3000` como Site URL y añade
    `http://localhost:3000/auth/callback` a Redirect URLs. Deja activada la confirmación de correo.
@@ -47,7 +47,8 @@ publicaciones/hora, edición bloqueada con pujas, historial anonimizado, reporte
 - **Fase 1 (hecha):** registro persona natural/jurídica, consentimientos (Ley 1581), roles, verificación de identidad con documentos privados, datos de empresa editables, auditoría inmutable con cadena de hashes.
 - **Fase 2 (hecha):** categorías industriales con ficha técnica por categoría, activos con documentos de propiedad privados, revisión por el administrador, inspecciones (solicitud, asignación a un inspector, lista de verificación, informe PDF con hash SHA-256 en la auditoría). Solo se subastan activos aprobados (ajuste `require_asset_for_auction`). Rol `inspector`: asígnalo en Admin → Usuarios y roles.
 - **Fase 3 (hecha):** pujas automáticas (máximo privado; se paga el segundo máximo + incremento), extensión de cierre configurable por subasta (30 s–30 min, tope 50), adjudicación condicionada (si no se alcanza la reserva el vendedor decide en 48 h) y auditoría del cierre/adjudicación.
-- Fases 4–9 (garantías/comisiones, compromisos y firma, blockchain, pagos, disputas, despliegue): pendientes.
+- **Fases 4 y 5 (hechas, borrador legal):** cada subasta adjudicada abre una operación con el «Compromiso formal de compraventa» (versiones inmutables, aceptación del comprador y del vendedor con casilla + botón, PDF real con SHA-256 en un bucket inalterable, 11 estados, auditoría). El registro en Blockchain NO está simulado (Fase 6). Las condiciones (comisión, pago, entrega…) se configuran en Administración → Condiciones de compraventa; lo que falta se muestra como pendiente.
+- Fases 6–9 (Blockchain, compromisos y firma, blockchain, pagos, disputas, despliegue): pendientes.
 - Los textos legales son **borradores** y requieren revisión de un abogado colombiano.
 
 

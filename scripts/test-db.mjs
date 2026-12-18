@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -43,6 +43,7 @@ async function rejects(name, fn, match) {
     else { pass++; console.log("  ✓", name, `(${e.message})`); }
   }
 }
+async function inl(fn, match) { try { await fn(); } catch (e) { if (match && !e.message.includes(match)) throw new Error("error distinto: " + e.message); return; } throw new Error("debió fallar"); }
 const eq = (a, b, m) => { if (String(a) !== String(b)) throw new Error(`${m ?? "valor"}: esperado ${b}, obtenido ${a}`); };
 
 await setup();
@@ -577,6 +578,110 @@ await ok("al llegar al mínimo se adjudica solo, aun en modo condicionado", asyn
 await ok("la fase 3 deja rastro completo en la auditoría y la cadena sigue íntegra", async () => {
   const r = (await as(ADM, "select distinct action from audit_logs")).rows.map((x) => x.action);
   for (const a of ["autobid.set", "auction.pending_award", "auction.award_accepted", "auction.award_rejected", "auction.won", "auction.unsold"])
+    if (!r.includes(a)) throw new Error("falta " + a);
+  eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, null);
+});
+
+
+console.log("\nFases 4 y 5 · compromiso de compraventa");
+await root("update profiles set suspended = false");
+await root("update platform_settings set commission_percent = 3, commission_payer = 'buyer', tax_note = 'IVA según la ley', nit = null");
+await root("update profiles set document_type='CC', document_number='123456' where id=$1".replace("$1", `'${B}'`));
+const wonAuction = async () => { const id = await mk(); await root("update auctions set reserve_price = null where id=$1", [id]); await as(B, "select place_bid($1, 1000)", [id]); await closeNow(id); await root("select tick_auctions()"); return id; };
+const AW = await wonAuction();
+const ORD = (await root("select * from orders where auction_id=$1", [AW])).rows[0];
+await ok("al adjudicarse se abre la operación en «pendiente de aceptación» con el documento v1", async () => {
+  eq(ORD.status, "pending_acceptance"); eq(ORD.buyer_id, B); eq(ORD.seller_id, A); eq(Number(ORD.price), 1000);
+  const d = (await root("select * from order_documents where order_id=$1", [ORD.id])).rows;
+  eq(d.length, 1); eq(d[0].version, 1);
+});
+const DOC = (await root("select * from order_documents where order_id=$1", [ORD.id])).rows[0];
+await ok("la instantánea trae datos reales: comprador, vendedor, precio, comisión y NIT vacío si no existe", async () => {
+  const s = DOC.snapshot;
+  eq(s.buyer.name, "Beto"); eq(s.buyer.document_number, "123456"); eq(s.seller.name, "Ana Vendedora");
+  eq(Number(s.price), 1000); eq(Number(s.commission.amount), 30); eq(Number(s.total_buyer), 1030); eq(s.company.nit, null);
+  eq(s.company.legal_name, "INGESERVE S.A.S.");
+});
+await ok("solo las partes y la administración ven la operación", async () => {
+  eq((await as(B, "select * from orders")).rows.length >= 1, true);
+  eq((await as(C, "select * from orders where id=$1", [ORD.id])).rows.length, 0);
+  eq((await as(null, "select * from orders", []).catch(() => ({ rows: [] }))).rows.length, 0);
+  eq((await as(ADM, "select * from orders where id=$1", [ORD.id])).rows.length, 1);
+  eq((await as(C, "select * from order_documents where order_id=$1", [ORD.id])).rows.length, 0);
+});
+const SHA = "a".repeat(64), acc = (u, role, chk = true, doc = DOC.id, sha = SHA) =>
+  as(u, "select accept_commitment($1,$2,$3,$4,$5,$6,'1.2.3.4','test',now())", [ORD.id, doc, role, chk, sha, `${ORD.id}/v1-${role}.pdf`]);
+await rejects("no se puede aceptar sin marcar la casilla", () => acc(B, "buyer", false), "casilla");
+await rejects("un administrador no puede aceptar en nombre del comprador", () => acc(ADM, "buyer"), "Solo el comprador");
+await rejects("otro usuario tampoco", () => acc(C, "buyer"), "Solo el comprador");
+await rejects("el vendedor no puede aceptar antes que el comprador", () => acc(A, "seller"), "pendiente");
+await rejects("el comprador no puede aceptar como vendedor", () => acc(B, "seller"), "Solo el vendedor");
+await rejects("la hora debe ser la del servidor", () => as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now() - interval '1 hour')", [ORD.id, DOC.id, SHA, `${ORD.id}/z.pdf`]), "Hora");
+await rejects("el hash debe ser SHA-256 válido", () => acc(B, "buyer", true, DOC.id, "xyz"), "inválidos");
+await ok("el comprador acepta: queda registrada, el estado avanza y se avisa al vendedor", async () => {
+  await acc(B, "buyer");
+  eq((await root("select status from orders where id=$1", [ORD.id])).rows[0].status, "pending_seller_acceptance");
+  const a = (await root("select * from order_acceptances where order_id=$1", [ORD.id])).rows[0];
+  eq(a.user_id, B); eq(a.pdf_sha256, SHA); eq(a.chain_status, "pending"); eq(a.chain_tx, null);
+  const ev = (await root("select to_status from order_events where order_id=$1 order by id", [ORD.id])).rows.map((x) => x.to_status);
+  eq(ev.join(), "pending_acceptance,buyer_accepted,pending_seller_acceptance");
+});
+await rejects("no se puede aceptar dos veces", () => acc(B, "buyer"), "pendiente");
+await rejects("la aceptación no se puede modificar", () => root("update order_acceptances set pdf_sha256=$1", ["b".repeat(64)]), "inmutable");
+await rejects("ni borrar", () => root("delete from order_acceptances"), "inmutable");
+await rejects("el documento aceptado no se puede modificar", () => root("update order_documents set snapshot='{}'::jsonb"), "inmutable");
+await rejects("ni borrar el documento", () => root("delete from order_documents"), "inmutable");
+await rejects("un usuario no puede escribir directamente en las operaciones", () => as(B, "update orders set status='completed' where id=$1", [ORD.id]), "permission");
+await ok("solo el registro de Blockchain puede completarse después (Fase 6)", async () => {
+  await root("update order_acceptances set chain_status='recorded', chain_tx='0xabc' where role='buyer'");
+  eq((await root("select chain_tx from order_acceptances where role='buyer'")).rows[0].chain_tx, "0xabc");
+  await root("update order_acceptances set chain_status='pending', chain_tx=null where role='buyer'");
+});
+await ok("si cambian las condiciones, el admin genera la versión 2 y se pide aceptar de nuevo", async () => {
+  await root("update platform_settings set commission_percent = 4");
+  eq((await as(ADM, "select order_refresh($1) v", [ORD.id])).rows[0].v, 2);
+  const o = (await root("select status, current_version from orders where id=$1", [ORD.id])).rows[0];
+  eq(o.status, "pending_acceptance"); eq(o.current_version, 2);
+  eq((await root("select count(*)::int n from order_documents where order_id=$1", [ORD.id])).rows[0].n, 2);
+});
+await rejects("sin cambios no hay versión nueva", () => as(ADM, "select order_refresh($1)", [ORD.id]), "no han cambiado");
+await rejects("un usuario normal no genera versiones", () => as(B, "select order_refresh($1)", [ORD.id]), "Sin permiso");
+await rejects("la versión anterior ya no sirve para aceptar", () => acc(B, "buyer"), "cambió");
+const DOC2 = (await root("select * from order_documents where order_id=$1 and version=2", [ORD.id])).rows[0];
+await ok("la versión 2 refleja la nueva comisión", async () => { eq(Number(DOC2.snapshot.commission.amount), 40); });
+await ok("comprador y vendedor aceptan la versión 2 → compromiso bilateral confirmado", async () => {
+  await acc(B, "buyer", true, DOC2.id, "c".repeat(64));
+  await acc(A, "seller", true, DOC2.id, "d".repeat(64));
+  eq((await root("select status from orders where id=$1", [ORD.id])).rows[0].status, "bilateral_confirmed");
+  eq((await root("select count(*)::int n from order_acceptances where order_id=$1", [ORD.id])).rows[0].n, 3);
+});
+await rejects("confirmado el compromiso ya no se puede cambiar el documento", () => as(ADM, "select order_refresh($1)", [ORD.id]), "bilateral");
+console.log("  · estados de la operación");
+const tr = (u, to, note) => as(u, "select order_transition($1,$2,$3)", [ORD.id, to, note ?? null]);
+await rejects("el comprador no puede marcar el pago como confirmado", () => tr(B, "payment_confirmed"), "no permitido");
+await rejects("no se puede saltar estados", () => tr(ADM, "delivered"), "no permitido");
+await ok("operaciones recorre pago pendiente → pago confirmado → pendiente de entrega", async () => {
+  await root("insert into user_roles (user_id, role) values ('" + C + "', 'operations')");
+  await tr(C, "payment_pending"); await tr(C, "payment_confirmed"); await tr(C, "delivery_pending");
+});
+await ok("el comprador confirma la entrega y la finalización", async () => { await tr(B, "delivered"); await tr(B, "completed"); });
+await rejects("una operación finalizada no cambia", () => tr(ADM, "disputed", "motivo largo"), "no permitido");
+const AW2 = await wonAuction();
+const O2 = (await root("select * from orders where auction_id=$1", [AW2])).rows[0];
+const D2 = (await root("select * from order_documents where order_id=$1", [O2.id])).rows[0];
+const tr2 = (u, to, note) => as(u, "select order_transition($1,$2,$3)", [O2.id, to, note ?? null]);
+await ok("disputa e incumplimiento exigen motivo y solo el admin declara incumplimiento", async () => {
+  await as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now())", [O2.id, D2.id, "e".repeat(64), `${O2.id}/x.pdf`]);
+  await as(A, "select accept_commitment($1,$2,'seller',true,$3,$4,null,null,now())", [O2.id, D2.id, "f".repeat(64), `${O2.id}/y.pdf`]);
+  await inl(() => tr2(A, "disputed"), "motivo");
+  await tr2(A, "disputed", "El comprador no responde");
+  await inl(() => tr2(A, "defaulted", "incumple el pago"), "no permitido");
+  await tr2(ADM, "defaulted", "Incumplimiento del pago confirmado");
+  eq((await root("select status from orders where id=$1", [O2.id])).rows[0].status, "defaulted");
+});
+await ok("la operación deja rastro completo en la auditoría, con la cadena íntegra", async () => {
+  const r = (await as(ADM, "select distinct action from audit_logs")).rows.map((x) => x.action);
+  for (const a of ["order.created", "order.buyer_accepted", "order.seller_accepted", "order.new_version", "order.status"])
     if (!r.includes(a)) throw new Error("falta " + a);
   eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, null);
 });

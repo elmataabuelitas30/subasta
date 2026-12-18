@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/session";
 
-const PROTECTED = ["/panel", "/vender", "/admin", "/inspector"];
+const PROTECTED = ["/panel", "/vender", "/admin", "/inspector", "/compromiso"];
 
 export async function proxy(request: NextRequest) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
