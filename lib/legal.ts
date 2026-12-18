@@ -30,7 +30,7 @@ export const DOC_LABEL: Record<string, string> = {
   certificacion_bancaria: "Certificación bancaria", documento_representante: "Documento del representante", otro: "Otro documento",
 };
 export const ROLE_LABEL: Record<string, string> = {
-  admin_general: "Administrador general", admin_comercial: "Administrador comercial", seller: "Vendedor", buyer: "Comprador",
+  admin_general: "Superadministrador", admin_comercial: "Administrador", seller: "Vendedor autorizado", buyer: "Comprador",
   inspector: "Inspector de activos", auditor: "Auditor", operations: "Personal de operaciones",
 };
 export const VERIFICATION_LABEL: Record<string, string> = {
@@ -52,3 +52,8 @@ export const DEFAULT_CHECKLIST = [
   "Motor o unidad de potencia", "Sistema hidráulico o neumático", "Sistema eléctrico", "Estructura y chasis",
   "Cabina, controles e instrumentos", "Desgaste de componentes (neumáticos, orugas, cuchillas, etc.)", "Funcionamiento general en prueba",
 ];
+
+export const SELLER_STATUS: Record<string, string> = {
+  pending: "Pendiente de revisión", needs_info: "Falta información", approved: "Vendedor autorizado",
+  rejected: "Rechazada", suspended: "Publicación suspendida", revoked: "Rol revocado",
+};

@@ -123,10 +123,7 @@ export function RegisterForm({ company = {} }: { company?: CompanyInfo }) {
       <P id="password" label="Contraseña" autoComplete="new-password" required minLength={8} aria-describedby="pw-hint" />
       <p id="pw-hint" className="-mt-2 text-xs text-muted">Mínimo 8 caracteres, con letras y números.</p>
       <P id="confirm" label="Confirmar contraseña" autoComplete="new-password" required minLength={8} />
-      <label className="flex items-start gap-2.5 text-sm">
-        <input type="checkbox" name="wants_to_sell" defaultChecked={v?.wants_to_sell === "on"} className="mt-1 size-4 accent-[#2447d6]" />
-        <span>Quiero también <strong>vender</strong> bienes en la plataforma (requiere verificación).</span>
-      </label>
+      <p className="rounded-lg bg-surface p-3.5 text-sm text-muted">Tu cuenta nace como <strong className="text-ink">comprador</strong>: podrás ver subastas, ofertar y comprar. Si luego quieres vender, solicita la cuenta de vendedor desde tu panel; INGESERVE debe aprobarla expresamente.</p>
       <label className="flex items-start gap-2.5 rounded-lg bg-surface p-3.5 text-sm"><input type="checkbox" name="accept_terms" required defaultChecked={false} className="mt-1 size-4 accent-[#2447d6]" />
         <span>Acepto los <Link href="/legal/condiciones" target="_blank" className="font-semibold text-brand underline">términos y condiciones</Link>.</span></label>
       <DataAuthorization c={company} />

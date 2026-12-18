@@ -6,7 +6,7 @@ Toda la lógica crítica (pujas, cierre, permisos, anti-fraude) vive en **Postgr
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql`, `0006_supabase_fase2.sql` y `0007_fase3_motor.sql` `0008_ubicacion_subasta.sql`, `0009_fase45_compromiso.sql` `0010_supabase_fase45.sql` `0011_privacidad.sql` y `0012_documentos.sql`.
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql`, `0006_supabase_fase2.sql` y `0007_fase3_motor.sql` `0008_ubicacion_subasta.sql`, `0009_fase45_compromiso.sql` `0010_supabase_fase45.sql` `0011_privacidad.sql` `0012_documentos.sql` y `0013_vendedores.sql`.
    (`0002` crea los buckets de fotos, activa Realtime y programa el cierre con `pg_cron`; `0004` crea el bucket privado de documentos de verificación.)
 3. En **Authentication → URL Configuration** pon `http://localhost:3000` como Site URL y añade
    `http://localhost:3000/auth/callback` a Redirect URLs. Deja activada la confirmación de correo.
@@ -63,3 +63,7 @@ Aviso de cookies con tres opciones y cuatro categorías (opcionales apagadas por
 ## Documentos en PDF
 
 Visor integrado (pdf.js) con zoom y botón «DESCARGAR DOCUMENTO PDF», PDF con logo, fecha de generación, identificador, versión y numeración de páginas; los compromisos llevan un código QR que apunta a `/verificar/<id>` (verificación pública sin datos personales, con la huella SHA-256 y el estado del registro Blockchain). «Mis documentos» (`/panel/documentos`) lista compromisos y documentos legales con su estado, y cada consulta o descarga queda en `document_downloads` (inmutable). Los PDF de políticas son borradores; el de términos y condiciones de uso no existe todavía.
+
+## Roles y cuenta de vendedor
+
+Todo usuario nuevo es **comprador**. Publicar activos y crear subastas exige el rol de vendedor, que solo se concede con la aprobación expresa de un administrador (`review_seller`) tras la solicitud «Solicitar cuenta de vendedor» (`/panel/solicitar-vendedor`) y con la verificación de identidad aprobada. El administrador puede aprobar, rechazar, pedir información, suspender la publicación, reactivar y revocar (`/admin/vendedores`); cada decisión se notifica y audita. La restricción está en PostgreSQL (`can_publish()` en las políticas RLS de `auctions` y `assets`), no solo en la interfaz.

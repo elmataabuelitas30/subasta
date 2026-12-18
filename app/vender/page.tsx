@@ -27,13 +27,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 font-medium text-hot">Tu cuenta está suspendida y no puede publicar.</p>
       ) : !me.canSell ? (
         <div className="card p-6">
-          <h2 className="text-lg font-bold">Necesitas ser vendedor verificado</h2>
+          <h2 className="text-lg font-bold">{me.sellerStatus === "suspended" ? "Tus permisos de publicación están suspendidos" : "Necesitas una cuenta de vendedor autorizada"}</h2>
           <p className="mt-2 text-muted">
-            {profile.verification_status === "pending" ? "Tu verificación está en revisión. Te avisaremos cuando un administrador la apruebe."
-              : profile.verification_status === "approved" ? "Tu identidad está verificada, pero tu cuenta no tiene el rol de vendedor. Escríbenos para habilitarlo."
-              : "Para publicar bienes debes verificar tu identidad (y empresa, si aplica) y haber indicado que quieres vender."}
+            {me.sellerStatus === "suspended" ? "Un administrador suspendió tu publicación. Revisa el motivo en tu panel o escríbenos."
+              : me.sellerStatus === "pending" ? "Tu solicitud está en revisión. Te avisaremos cuando INGESERVE la resuelva."
+              : "Todas las cuentas empiezan como comprador. Para publicar maquinaria o crear subastas, solicita la cuenta de vendedor; INGESERVE la revisa y la aprueba expresamente."}
           </p>
-          {profile.verification_status !== "pending" && <Link href="/panel/verificacion" className="btn-primary mt-4">Ir a verificación</Link>}
+          <Link href="/panel/solicitar-vendedor" className="btn-primary mt-4">{me.sellerStatus === "suspended" || me.sellerStatus === "pending" ? "Ver mi solicitud" : "Solicitar cuenta de vendedor"}</Link>
         </div>
       ) : chosen ? <AuctionForm userId={profile.id} categories={categories} asset={chosen} />
       : (

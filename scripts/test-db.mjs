@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -291,14 +291,67 @@ await ok("el admin aprueba el documento y la verificación", async () => {
   eq(d.status, "approved"); eq(d.reviewer_id, ADM);
   await as(COM, "update profiles set verification_status='approved' where id=$1", [V]);
 });
-await ok("al aprobar, quien quería vender recibe el rol de vendedor", async () => {
+await ok("aprobar la verificación NO convierte en vendedor, aunque haya marcado «quiero vender»", async () => {
   const roles = (await as(V, "select role from user_roles where user_id=$1 order by role", [V])).rows.map((r) => r.role).join();
-  if (!roles.includes("seller")) throw new Error("roles: " + roles);
+  eq(roles.includes("seller"), false); eq(roles.includes("buyer"), true);
 });
-await ok("ya como vendedor verificado puede publicar", async () => {
+await rejects("un comprador verificado sigue sin poder publicar", () => as(V, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Equipo verificado','descripcion larga ok','otros',10,now(),now()+interval '1 day',10)`, [V]));
+await rejects("un comprador no puede registrar activos", () => as(V, `insert into assets (owner_id,title,description,category) values ($1,'Equipo','descripcion larga ok','otros')`, [V]));
+await rejects("un comprador no puede darse el rol de vendedor con una petición directa", () => as(V, "insert into user_roles (user_id, role) values ($1,'seller')", [V]));
+await rejects("tampoco desde su perfil", () => as(V, "update profiles set role='admin' where id=$1", [V]), "permiso");
+
+console.log("  · solicitud de cuenta de vendedor");
+const VREQ = ["Ana Vendedora SAS", "CC", "123", "3001112222", "v@test.co", "Empresa de alquiler", "Tengo 3 retroexcavadoras y 2 camiones para vender", "Hola"];
+let VSID;
+await rejects("sin verificación enviada no se puede solicitar", () => as(C, "select request_seller($1,$2,$3,$4,$5,$6,$7,$8)", VREQ), "verificación");
+await ok("el comprador verificado solicita la cuenta de vendedor y queda pendiente", async () => {
+  VSID = (await as(V, "select request_seller($1,$2,$3,$4,$5,$6,$7,$8) id", VREQ)).rows[0].id;
+  eq((await root("select status from seller_applications where id=$1", [VSID])).rows[0].status, "pending");
+  eq((await root("select count(*)::int n from notifications where type='seller_request'")).rows[0].n >= 1, true);
+});
+await rejects("no puede tener dos solicitudes vigentes", () => as(V, "select request_seller($1,$2,$3,$4,$5,$6,$7,$8)", VREQ), "vigente");
+await rejects("la solicitud no se puede modificar ni aprobar con UPDATE directo", () => as(V, "update seller_applications set status='approved' where id=$1", [VSID]));
+await ok("otro usuario no ve la solicitud; el administrador sí", async () => {
+  eq((await as(C, "select * from seller_applications")).rows.length, 0);
+  eq((await as(ADM, "select * from seller_applications")).rows.length, 1);
+});
+await rejects("un comprador no puede resolver solicitudes", () => as(C, "select review_seller($1,'approve',null)", [VSID]), "permiso");
+await rejects("rechazar o pedir información exige indicar el motivo", () => as(ADM, "select review_seller($1,'needs_info',null)", [VSID]), "falta");
+await ok("el administrador pide información adicional y el usuario la envía", async () => {
+  await as(ADM, "select review_seller($1,'needs_info','Falta la lista de equipos')", [VSID]);
+  eq((await root("select status from seller_applications where id=$1", [VSID])).rows[0].status, "needs_info");
+  eq((await root("select count(*)::int n from notifications where user_id=$1 and type='seller_needs_info'", [V])).rows[0].n, 1);
+  await as(V, "select update_seller_request($1,'x','Equipos: 3 retroexcavadoras CAT 420 y 2 camiones','ok')", [VSID]);
+  eq((await root("select status from seller_applications where id=$1", [VSID])).rows[0].status, "pending");
+});
+await ok("al aprobar: rol de vendedor, notificación y auditoría; ya puede publicar", async () => {
+  await as(ADM, "select review_seller($1,'approve','Documentos conformes')", [VSID]);
+  const roles = (await root("select role from user_roles where user_id=$1 order by role", [V])).rows.map((r) => r.role).join();
+  eq(roles, "buyer,inspector,seller");
+  eq((await root("select count(*)::int n from notifications where user_id=$1 and type='seller_approve'", [V])).rows[0].n, 1);
+  eq((await root("select count(*)::int n from audit_logs where action in ('seller.requested','seller.approve')")).rows[0].n, 2);
   await as(V, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Equipo verificado','descripcion larga ok','otros',10,now(),now()+interval '1 day',10)`, [V]);
 });
-
+await ok("suspender permisos de publicación bloquea crear y editar, sin quitar el rol", async () => {
+  await as(ADM, "select review_seller($1,'suspend','Revisión en curso')", [VSID]);
+  await rejects("suspendido no publica", () => as(V, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Otra','descripcion larga ok','otros',10,now(),now()+interval '1 day',10)`, [V]));
+  eq((await as(V, "select role from user_roles where user_id=$1 and role='seller'", [V])).rows.length, 1);
+});
+await ok("reactivar devuelve el permiso", async () => {
+  await as(ADM, "select review_seller($1,'reactivate',null)", [VSID]);
+  await as(V, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Otra','descripcion larga ok','otros',10,now(),now()+interval '1 day',10)`, [V]);
+});
+await ok("revocar quita el rol y bloquea; luego puede volver a solicitar", async () => {
+  await as(ADM, "select review_seller($1,'revoke','Incumplimiento')", [VSID]);
+  eq((await root("select role from user_roles where user_id=$1 order by role", [V])).rows.map((r) => r.role).join(), "buyer,inspector");
+  await rejects("revocado no publica", () => as(V, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Z','descripcion larga ok','otros',10,now(),now()+interval '1 day',10)`, [V]));
+  await as(V, "select request_seller($1,$2,$3,$4,$5,$6,$7,$8)", VREQ);
+});
+await ok("una solicitud rechazada exige motivo y deja el rol intacto", async () => {
+  const id = (await root("select id from seller_applications where user_id=$1 and status='pending'", [V])).rows[0].id;
+  await as(ADM, "select review_seller($1,'reject','Documentos ilegibles')", [id]);
+  eq((await root("select status from seller_applications where id=$1", [id])).rows[0].status, "rejected");
+});
 console.log("  · datos de la empresa");
 await ok("anónimo ve solo los datos públicos de la empresa", async () => {
   const r = (await as(null, "select * from company_public")).rows[0];

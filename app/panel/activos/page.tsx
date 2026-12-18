@@ -19,7 +19,7 @@ export default async function Page() {
         <p className="max-w-xl text-muted">Registra tus equipos con ficha técnica y documentos. Solo los activos aprobados pueden subastarse.</p>
         {me.canSell && <Link href="/panel/activos/nuevo" className="btn-primary">+ Registrar activo</Link>}
       </div>
-      {!me.canSell && <p className="card p-5 text-muted">Necesitas ser vendedor verificado para registrar activos. <Link href="/panel/verificacion" className="font-semibold text-brand hover:underline">Ir a verificación</Link></p>}
+      {!me.canSell && <p className="card p-5 text-muted">Registrar activos requiere una cuenta de vendedor autorizada. <Link href="/panel/solicitar-vendedor" className="font-semibold text-brand hover:underline">Solicitar cuenta de vendedor</Link></p>}
       {list.length === 0 && me.canSell && <p className="card p-8 text-center text-muted">Aún no has registrado activos.</p>}
       <ul className="grid gap-3">
         {list.map((a) => (
