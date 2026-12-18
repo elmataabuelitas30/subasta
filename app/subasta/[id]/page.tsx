@@ -8,12 +8,13 @@ import { FollowButton, ReportButton, ViewTracker } from "@/components/AuctionAct
 import { Gallery } from "@/components/Gallery";
 import { dateTime, money, STATUS_LABEL } from "@/lib/format";
 import { CONDITION_LABEL, INSPECTION_RESULT } from "@/lib/legal";
-import type { Auction, BidRow } from "@/lib/types";
+import type { Auction, BidRow, PublicGeo } from "@/lib/types";
 import { AUCTION_COLS } from "@/lib/queries";
 import { CompareToggle } from "@/components/CompareControls";
 import { ShareButton } from "@/components/ShareButton";
 import { CostCalculator } from "@/components/CostCalculator";
 import { PriceHistory } from "@/components/PriceHistory";
+import { LocationSection } from "@/components/LocationSection";
 import { InquiryForm, VisitForm } from "@/components/ContactForms";
 import { AuctionGrid } from "@/components/AuctionCard";
 
@@ -54,6 +55,8 @@ export default async function Page({ params }: Props) {
   const { data: simAuctions } = simRows.length ? await sb.from("auctions").select(AUCTION_COLS).in("id", simRows.map((r) => r.auction_id)) : { data: [] };
   const simOrdered = simRows.map((r) => ((simAuctions as unknown as Auction[]) ?? []).find((x) => x.id === r.auction_id)).filter(Boolean) as Auction[];
   const sellerVerified = !!(sp as { verified?: boolean } | null)?.verified;
+  const { data: geoRows } = a.asset_id ? await sb.rpc("auction_geo", { p_auction: a.id }) : { data: null };
+  const geo = ((geoRows as PublicGeo[] | null) ?? [])[0] ?? null;
   const { data: asset } = a.asset_id ? await sb.from("asset_public").select("*").eq("id", a.asset_id).maybeSingle() : { data: null };
 
   return (
@@ -76,6 +79,7 @@ export default async function Page({ params }: Props) {
               {market && market.n > 0 && <p className="mt-3 border-t border-line pt-3 text-sm text-muted">Referencia en INGESERVE: {market.n} {market.n === 1 ? "subasta cerrada" : "subastas cerradas"} en esta categoría con precios entre <strong className="text-ink">{money(market.min_price)}</strong> y <strong className="text-ink">{money(market.max_price)}</strong> (promedio {money(market.avg_price)}).</p>}
             </div>
           </section>
+          {geo && <LocationSection geo={geo} title={a.title} />}
           {asset && (
             <section>
               <h2 className="text-lg font-bold">Ficha técnica</h2>

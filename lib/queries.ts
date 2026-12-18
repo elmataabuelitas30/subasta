@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Auction, Category, Profile } from "@/lib/types";
+import type { Auction, Category, Place, Profile } from "@/lib/types";
 
 export const PAGE_SIZE = 12;
 
@@ -30,6 +30,12 @@ export async function getCategories(): Promise<Category[]> {
   const sb = await createClient();
   const { data } = await sb.from("categories").select("*").eq("active", true).order("sort");
   return (data as Category[]) ?? [];
+}
+
+export async function getPlaces(): Promise<Place[]> {
+  const sb = await createClient();
+  const { data } = await sb.from("co_places").select("*").order("department").order("city");
+  return (data as Place[]) ?? [];
 }
 
 export type Filters = {

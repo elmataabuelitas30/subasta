@@ -10,7 +10,8 @@ export type Res = { error?: string; ok?: string; id?: string } | undefined;
 
 export type AssetInput = {
   category: string; title: string; description: string; brand: string; model: string; year: string;
-  serial_number: string; condition: string; location_city: string; location_detail: string;
+  serial_number: string; condition: string; location_detail: string;
+  place_id: string; lat: string; lng: string; location_privacy: string;
   specs: Record<string, string>; images: string[];
 };
 
@@ -30,7 +31,15 @@ export async function saveAsset(id: string | null, input: AssetInput): Promise<R
   if (description.length < 10) return { error: "Describe el activo con al menos 10 caracteres." };
   if (!input.category) return { error: "Elige una categoría." };
   if (!CONDITION_LABEL[input.condition]) return { error: "Indica el estado del activo." };
-  if (input.location_city.trim().length < 2) return { error: "Indica la ciudad donde está el activo." };
+  const placeId = Number(input.place_id);
+  if (!Number.isInteger(placeId) || placeId <= 0) return { error: "Elige el departamento y la ciudad donde está el activo." };
+  if (!["exact", "approximate", "city"].includes(input.location_privacy)) return { error: "Elige qué ubicación ven los compradores." };
+  const lat = input.lat.trim() ? Number(input.lat) : null, lng = input.lng.trim() ? Number(input.lng) : null;
+  if ((lat === null) !== (lng === null)) return { error: "Indica latitud y longitud, o ninguna." };
+  if (lat !== null && lng !== null && !(lat >= -4.3 && lat <= 13.5 && lng >= -82 && lng <= -66.8)) return { error: "Las coordenadas deben estar en Colombia." };
+  if (input.location_privacy !== "city" && lat === null) return { error: "Para mostrar la ubicación exacta o aproximada marca el punto del equipo en el mapa." };
+  const { data: place } = await sb.from("co_places").select("id,city,department").eq("id", placeId).maybeSingle();
+  if (!place) return { error: "Elige una ciudad de la lista." };
   const year = input.year.trim() ? Number(input.year) : null;
   if (year !== null && !(Number.isInteger(year) && year >= 1950 && year <= new Date().getFullYear() + 1)) return { error: "Revisa el año." };
   const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/auction-images/${u.user.id}/`;
@@ -47,8 +56,8 @@ export async function saveAsset(id: string | null, input: AssetInput): Promise<R
   }
   const row = {
     category: input.category, title, description, brand: input.brand.trim() || null, model: input.model.trim() || null, year,
-    serial_number: input.serial_number.trim() || null, condition: input.condition, location_city: input.location_city.trim(),
-    location_detail: input.location_detail.trim() || null, specs, images: input.images,
+    serial_number: input.serial_number.trim() || null, condition: input.condition, location_city: place.city, department: place.department, place_id: place.id,
+    lat, lng, location_privacy: input.location_privacy, location_detail: input.location_detail.trim() || null, specs, images: input.images,
   };
   const q = id
     ? await sb.from("assets").update(row).eq("id", id).select("id").single()
@@ -189,4 +198,19 @@ export async function completeInspection(id: string, input: { result: string; ob
   if (error) { await sb.storage.from("inspection-reports").remove([path]); return { error: dbError(error) }; }
   revalidatePath("/inspector"); revalidatePath(`/inspector/${id}`);
   return { ok: "Inspección cerrada. El informe quedó registrado." };
+}
+
+/** El vendedor actualiza la ubicación de su activo (también aprobado). La función de base de datos valida dueño, país y privacidad y lo audita. */
+export async function updateAssetLocation(id: string, input: { place_id: string; lat: string; lng: string; location_privacy: string; location_detail: string }): Promise<Res> {
+  const sb = await createClient();
+  const placeId = Number(input.place_id);
+  if (!Number.isInteger(placeId) || placeId <= 0) return { error: "Elige el departamento y la ciudad." };
+  const lat = input.lat.trim() ? Number(input.lat) : null, lng = input.lng.trim() ? Number(input.lng) : null;
+  if ((lat !== null && !Number.isFinite(lat)) || (lng !== null && !Number.isFinite(lng))) return { error: "Coordenadas no válidas." };
+  const { error } = await sb.rpc("set_asset_location", {
+    p_asset: id, p_place_id: placeId, p_lat: lat, p_lng: lng, p_privacy: input.location_privacy, p_detail: input.location_detail.trim() || null,
+  });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/panel/activos/${id}`); revalidatePath("/mapa");
+  return { ok: "Ubicación actualizada." };
 }

@@ -42,6 +42,7 @@ export async function Navbar() {
         </form>
         <nav className="ml-auto flex items-center gap-0.5 whitespace-nowrap text-[13px] sm:gap-2 sm:text-sm" aria-label="Principal">
           <Link href="/subastas" className="rounded-md px-2 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:px-3">Subastas</Link>
+          <Link href="/mapa" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink md:block">Mapa</Link>
           <Link href="/calendario" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink md:block">Calendario</Link>
           <Link href="/asistente" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:block">Asistente</Link>
           <ThemeToggle loggedIn={!!user} />

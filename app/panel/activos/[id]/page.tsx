@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
-import { getCategories } from "@/lib/queries";
+import { getCategories, getPlaces } from "@/lib/queries";
 import { AssetActions, AssetDocs, AssetForm } from "@/components/AssetForm";
+import { AssetLocationEditor } from "@/components/AssetLocationEditor";
 import { SignedLink } from "@/components/KycUploader";
 import { ASSET_STATUS, INSPECTION_RESULT, INSPECTION_STATUS } from "@/lib/legal";
 import { dateTime } from "@/lib/format";
@@ -16,7 +17,7 @@ type Props = { params: Promise<{ id: string }> };
 export default async function Page({ params }: Props) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [me, categories] = await Promise.all([getAccess(), getCategories()]);
+  const [me, categories, places] = await Promise.all([getAccess(), getCategories(), getPlaces()]);
   if (!me) return null;
   const sb = await createClient();
   const { data: a } = await sb.from("assets").select("*").eq("id", id).eq("owner_id", me.userId).maybeSingle();
@@ -46,13 +47,14 @@ export default async function Page({ params }: Props) {
           Aprobado. {auction ? <Link className="font-semibold underline" href={`/subasta/${auction.id}`}>Ver su subasta</Link> : <Link className="font-semibold underline" href={`/vender?asset=${asset.id}`}>Crear la subasta</Link>}
         </div>
       )}
-      {editable ? <AssetForm userId={me.userId} categories={cats} asset={asset} /> : (
+      {editable ? <AssetForm userId={me.userId} categories={cats} asset={asset} places={places} /> : (
         <dl className="card grid gap-2 p-6 text-sm sm:grid-cols-2">
           {[["Categoría", asset.category], ["Marca / modelo", [asset.brand, asset.model].filter(Boolean).join(" ") || "—"], ["Año", asset.year ?? "—"],
             ["Serie / placa", asset.serial_number ?? "—"], ["Ubicación", asset.location_city]].map(([k, v]) => <div key={String(k)}><dt className="text-muted">{k}</dt><dd className="font-semibold">{String(v)}</dd></div>)}
           <div className="sm:col-span-2"><dt className="text-muted">Descripción</dt><dd className="whitespace-pre-line">{asset.description}</dd></div>
         </dl>
       )}
+      {asset.status === "approved" && <AssetLocationEditor asset={asset} places={places} />}
       <AssetDocs userId={me.userId} assetId={asset.id} docs={list} canEdit={editable} />
       <AssetActions assetId={asset.id} status={asset.status} canSubmit={canSubmit} />
 

@@ -35,6 +35,7 @@ export type Asset = {
   id: string; owner_id: string; category: string; title: string; description: string;
   brand: string | null; model: string | null; year: number | null; serial_number: string | null;
   condition: string; location_city: string; location_detail: string | null;
+  place_id: number | null; department: string | null; lat: number | null; lng: number | null; location_privacy: "exact" | "approximate" | "city";
   specs: Record<string, string | number>; images: string[];
   status: "draft" | "submitted" | "approved" | "rejected"; inspection_required: boolean;
   review_notes: string | null; reviewed_at: string | null; created_at: string;
@@ -71,4 +72,13 @@ export type BidRow = { id: string; auction_id: string; amount: number; created_a
 export type Notification = {
   id: string; user_id: string; type: string; title: string; body: string;
   auction_id: string | null; read: boolean; created_at: string;
+};
+
+export type Place = { id: number; department: string; city: string; lat: number; lng: number; is_capital: boolean };
+export type Accuracy = "exact" | "approximate" | "city";
+/** Ubicación que el público puede ver (ya filtrada por la privacidad que eligió el vendedor). */
+export type PublicGeo = { accuracy: Accuracy; lat: number; lng: number; city: string; department: string | null; address: string | null };
+export type MapAuction = {
+  id: string; title: string; image: string | null; price: number; bids: number; starts_at: string; ends_at: string; status: string;
+  category: string; city: string; department: string | null; accuracy: Accuracy; lat: number; lng: number; distance_km: number | null;
 };

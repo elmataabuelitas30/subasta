@@ -9,9 +9,10 @@ import { useFormDraft } from "@/lib/useFormDraft";
 import { SignedLink } from "./KycUploader";
 import { createClient } from "@/lib/supabase/client";
 import { ASSET_DOC_LABEL, CONDITION_LABEL } from "@/lib/legal";
-import type { Asset, AssetDoc, Category } from "@/lib/types";
+import { LocationPicker } from "./LocationPicker";
+import type { Asset, AssetDoc, Category, Place } from "@/lib/types";
 
-export function AssetForm({ userId, categories, asset }: { userId: string; categories: Category[]; asset?: Asset }) {
+export function AssetForm({ userId, categories, asset, places }: { userId: string; categories: Category[]; asset?: Asset; places: Place[] }) {
   const router = useRouter();
   const [cat, setCat] = useState(asset?.category ?? "");
   const [images, setImages] = useState<string[]>(asset?.images ?? []);
@@ -32,7 +33,8 @@ export function AssetForm({ userId, categories, asset }: { userId: string; categ
       setMsg({});
       const r = await saveAsset(asset?.id ?? null, {
         category: cat, title: g("title"), description: g("description"), brand: g("brand"), model: g("model"), year: g("year"),
-        serial_number: g("serial_number"), condition: g("condition"), location_city: g("location_city"), location_detail: g("location_detail"),
+        serial_number: g("serial_number"), condition: g("condition"), location_detail: g("location_detail"),
+        place_id: g("place_id"), lat: g("lat"), lng: g("lng"), location_privacy: g("location_privacy"),
         specs: sp, images,
       });
       if (r?.error) { setMsg({ e: r.error }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -83,8 +85,7 @@ export function AssetForm({ userId, categories, asset }: { userId: string; categ
 
       <section className="grid gap-5 sm:grid-cols-2">
         <h2 className="text-lg font-semibold sm:col-span-2">Ubicación</h2>
-        <div><label className="label" htmlFor="location_city">Ciudad</label><input id="location_city" name="location_city" className="field" required defaultValue={asset?.location_city} /></div>
-        <div><label className="label" htmlFor="location_detail">Dirección o referencia (opcional)</label><input id="location_detail" name="location_detail" className="field" defaultValue={asset?.location_detail ?? ""} /></div>
+        <LocationPicker places={places} initial={asset ? { placeId: asset.place_id, lat: asset.lat, lng: asset.lng, privacy: asset.location_privacy, detail: asset.location_detail ?? "" } : undefined} />
       </section>
       </div>
 
