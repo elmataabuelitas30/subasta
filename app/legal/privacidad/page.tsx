@@ -11,6 +11,7 @@ export default async function Page() {
       <h1 className="text-3xl font-semibold">Política de tratamiento de datos personales</h1>
       <p className="mb-6 mt-1 text-sm text-muted">Ley 1581 de 2012, Decreto 1074 de 2015 y normas que la reglamentan · Versión: borrador-1</p>
       <DraftNotice />
+      <p className="mb-6"><Link href="/documento/politica/privacidad" className="btn-ghost">Ver y descargar en PDF</Link></p>
       <h2>1. Responsable del tratamiento</h2>
       <p><Pending v={c.legal_name} label="razón social" />, NIT <Pending v={c.nit} label="NIT" />, domicilio en <Pending v={c.address} label="dirección" />, {c.city ?? "Bogotá D.C."}. Correo: <Pending v={c.email} label="correo de contacto" />. Teléfono: <Pending v={c.phone} label="teléfono" />. Estos datos deben ser completados y verificados por la empresa.</p>
       <h2>2. Datos que recolectamos</h2>

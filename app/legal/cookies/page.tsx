@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DraftNotice, getCompany, Pending } from "@/components/LegalDraft";
 import { CookieSettingsButton } from "@/components/CookieConsent";
 
@@ -18,6 +19,7 @@ export default async function Page() {
       <h1 className="text-3xl font-semibold">Política de cookies</h1>
       <p className="mb-6 mt-1 text-sm text-muted">Versión: borrador-1 · Ley 1581 de 2012 y Decreto 1074 de 2015</p>
       <DraftNotice />
+      <p className="mb-6"><Link href="/documento/politica/cookies" className="btn-ghost">Ver y descargar en PDF</Link></p>
       <h2>1. Quién es el responsable</h2>
       <p><Pending v={c.legal_name} label="razón social" />, NIT <Pending v={c.nit} label="NIT" />. Canal de contacto: <Pending v={c.email} label="correo de contacto" />.</p>
       <h2>2. Qué son las cookies</h2>

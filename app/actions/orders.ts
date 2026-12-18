@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { buildCommitmentPdf } from "@/lib/orderPdf";
 import type { Snapshot } from "@/lib/orderDoc";
@@ -35,8 +35,11 @@ export async function acceptCommitment(orderId: string, role: "buyer" | "seller"
   }
 
   const at = new Date();
+  const h = await headers();
+  const acceptanceId = randomUUID();
+  const base = (process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost:3000"}`).replace(/\/$/, "");
   const pdf = await buildCommitmentPdf({
-    snapshot: doc.snapshot as Snapshot, orderId, version: doc.version, snapshotHash: doc.snapshot_hash,
+    snapshot: doc.snapshot as Snapshot, orderId, version: doc.version, snapshotHash: doc.snapshot_hash, acceptanceId, verifyUrl: `${base}/verificar/${acceptanceId}`,
     accepting: { role, name: me?.full_name ?? "Usuario", userId: u.user.id, at }, buyerAcceptance,
   });
   const sha = createHash("sha256").update(pdf).digest("hex");
@@ -44,11 +47,10 @@ export async function acceptCommitment(orderId: string, role: "buyer" | "seller"
   const up = await sb.storage.from("order-documents").upload(path, pdf, { contentType: "application/pdf", upsert: false });
   if (up.error) return { error: "No se pudo guardar el PDF del compromiso. Inténtalo de nuevo." };
 
-  const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
   const { error } = await sb.rpc("accept_commitment", {
     p_order: orderId, p_document: doc.id, p_role: role, p_checked: true, p_sha256: sha, p_path: path,
-    p_ip: ip, p_ua: h.get("user-agent"), p_at: at.toISOString(),
+    p_ip: ip, p_ua: h.get("user-agent"), p_at: at.toISOString(), p_acceptance: acceptanceId,
   });
   if (error) return { error: clean(error.message) };
   revalidatePath(`/compromiso/${orderId}`); revalidatePath("/panel/operaciones");

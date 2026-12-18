@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -610,13 +610,13 @@ await ok("solo las partes y la administración ven la operación", async () => {
   eq((await as(C, "select * from order_documents where order_id=$1", [ORD.id])).rows.length, 0);
 });
 const SHA = "a".repeat(64), acc = (u, role, chk = true, doc = DOC.id, sha = SHA) =>
-  as(u, "select accept_commitment($1,$2,$3,$4,$5,$6,'1.2.3.4','test',now())", [ORD.id, doc, role, chk, sha, `${ORD.id}/v1-${role}.pdf`]);
+  as(u, "select accept_commitment($1,$2,$3,$4,$5,$6,'1.2.3.4','test',now(),null)", [ORD.id, doc, role, chk, sha, `${ORD.id}/v1-${role}.pdf`]);
 await rejects("no se puede aceptar sin marcar la casilla", () => acc(B, "buyer", false), "casilla");
 await rejects("un administrador no puede aceptar en nombre del comprador", () => acc(ADM, "buyer"), "Solo el comprador");
 await rejects("otro usuario tampoco", () => acc(C, "buyer"), "Solo el comprador");
 await rejects("el vendedor no puede aceptar antes que el comprador", () => acc(A, "seller"), "pendiente");
 await rejects("el comprador no puede aceptar como vendedor", () => acc(B, "seller"), "Solo el vendedor");
-await rejects("la hora debe ser la del servidor", () => as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now() - interval '1 hour')", [ORD.id, DOC.id, SHA, `${ORD.id}/z.pdf`]), "Hora");
+await rejects("la hora debe ser la del servidor", () => as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now() - interval '1 hour',null)", [ORD.id, DOC.id, SHA, `${ORD.id}/z.pdf`]), "Hora");
 await rejects("el hash debe ser SHA-256 válido", () => acc(B, "buyer", true, DOC.id, "xyz"), "inválidos");
 await ok("el comprador acepta: queda registrada, el estado avanza y se avisa al vendedor", async () => {
   await acc(B, "buyer");
@@ -671,8 +671,8 @@ const O2 = (await root("select * from orders where auction_id=$1", [AW2])).rows[
 const D2 = (await root("select * from order_documents where order_id=$1", [O2.id])).rows[0];
 const tr2 = (u, to, note) => as(u, "select order_transition($1,$2,$3)", [O2.id, to, note ?? null]);
 await ok("disputa e incumplimiento exigen motivo y solo el admin declara incumplimiento", async () => {
-  await as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now())", [O2.id, D2.id, "e".repeat(64), `${O2.id}/x.pdf`]);
-  await as(A, "select accept_commitment($1,$2,'seller',true,$3,$4,null,null,now())", [O2.id, D2.id, "f".repeat(64), `${O2.id}/y.pdf`]);
+  await as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now(),null)", [O2.id, D2.id, "e".repeat(64), `${O2.id}/x.pdf`]);
+  await as(A, "select accept_commitment($1,$2,'seller',true,$3,$4,null,null,now(),null)", [O2.id, D2.id, "f".repeat(64), `${O2.id}/y.pdf`]);
   await inl(() => tr2(A, "disputed"), "motivo");
   await tr2(A, "disputed", "El comprador no responde");
   await inl(() => tr2(A, "defaulted", "incumple el pago"), "no permitido");
@@ -766,6 +766,29 @@ await ok("eliminar la cuenta no queda bloqueado por los registros de consentimie
   await root("delete from profiles where id=$1", [P2]);
   eq((await root("select count(*)::int n from cookie_consents where subject_id=$1 and user_id is null", [SUB])).rows[0].n >= 3, true);
 });
+
+
+console.log("\nDocumentos · verificación y descargas");
+await ok("la aceptación usa el identificador fijado por el servidor y se verifica públicamente sin datos personales", async () => {
+  const AW3 = await wonAuction();
+  const O3 = (await root("select * from orders where auction_id=$1", [AW3])).rows[0];
+  const D3 = (await root("select * from order_documents where order_id=$1", [O3.id])).rows[0];
+  const ID = "11111111-1111-4111-8111-111111111111";
+  await as(B, "select accept_commitment($1,$2,'buyer',true,$3,$4,null,null,now(),$5)", [O3.id, D3.id, "9".repeat(64), `${O3.id}/q.pdf`, ID]);
+  const v = (await as(null, "select verify_acceptance($1) v", [ID])).rows[0].v;
+  eq(v.role, "buyer"); eq(v.pdf_sha256, "9".repeat(64)); eq(v.version, 1); eq(v.chain_status, "pending");
+  eq(JSON.stringify(v).includes("Beto"), false);
+  eq((await as(null, "select verify_acceptance($1) v", ["22222222-2222-4222-8222-222222222222"])).rows[0].v, null);
+});
+await ok("cada descarga o consulta queda registrada para el usuario con sesión; la anónima no", async () => {
+  await as(B, "select log_document_download('compromiso','abc','1','download')");
+  await as(B, "select log_document_download('politica','privacidad','borrador-1','view')");
+  await inl(() => as(null, "select log_document_download('politica','privacidad','borrador-1','view')"), "permission");
+  const r = (await as(B, "select action from document_downloads order by id")).rows.map((x) => x.action);
+  eq(r.join(), "download,view");
+  eq((await as(C, "select * from document_downloads")).rows.length, 0);
+});
+await rejects("el registro de descargas no se modifica", () => root("update document_downloads set kind='x'"), "inmutable");
 
 console.log("  · auditoría");
 await ok("las acciones críticas quedan en el registro de auditoría", async () => {

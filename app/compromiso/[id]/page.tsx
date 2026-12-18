@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import { buildSections, DECLARATION, FLOW, ORDER_STATUS, type Snapshot } from "@/lib/orderDoc";
 import { dateTime } from "@/lib/format";
-import { SignedLink } from "@/components/KycUploader";
+import Link from "next/link";
 import { CommitmentForm } from "@/components/CommitmentForm";
 import { OrderActions } from "@/components/OrderActions";
 
@@ -72,7 +72,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 <li key={a.id} className="grid gap-1 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">{a.role === "buyer" ? "Comprador" : "Vendedor"} · {dateTime(a.accepted_at)}{a.document_id !== doc.id && <span className="ml-2 text-xs text-muted">(versión anterior)</span>}</span>
-                    <SignedLink path={a.pdf_path} bucket="order-documents" label="Descargar PDF" />
+                    <><Link href={`/documento/compromiso/${a.id}`} className="btn-ghost !min-h-9">Ver documento</Link><a href={`/api/documentos/compromiso/${a.id}?descargar=1`} className="btn-primary !min-h-9">Descargar PDF</a></>
                   </div>
                   <p className="break-all font-mono text-xs text-muted">SHA-256 del PDF: {a.pdf_sha256}</p>
                   <p className="text-xs text-muted">Registro en Blockchain: {a.chain_status === "recorded" ? `registrado (${a.chain_tx})` : "pendiente — aún no implementado, no se simula"}</p>

@@ -6,7 +6,7 @@ Toda la lógica crítica (pujas, cierre, permisos, anti-fraude) vive en **Postgr
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql`, `0006_supabase_fase2.sql` y `0007_fase3_motor.sql` `0008_ubicacion_subasta.sql`, `0009_fase45_compromiso.sql` `0010_supabase_fase45.sql` y `0011_privacidad.sql`.
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql`, `0006_supabase_fase2.sql` y `0007_fase3_motor.sql` `0008_ubicacion_subasta.sql`, `0009_fase45_compromiso.sql` `0010_supabase_fase45.sql` `0011_privacidad.sql` y `0012_documentos.sql`.
    (`0002` crea los buckets de fotos, activa Realtime y programa el cierre con `pg_cron`; `0004` crea el bucket privado de documentos de verificación.)
 3. En **Authentication → URL Configuration** pon `http://localhost:3000` como Site URL y añade
    `http://localhost:3000/auth/callback` a Redirect URLs. Deja activada la confirmación de correo.
@@ -59,3 +59,7 @@ Sistema visual sobrio (blanco, grises, tinta y un azul de acento; Inter). Panele
 ## Privacidad (Ley 1581 de 2012)
 
 Aviso de cookies con tres opciones y cuatro categorías (opcionales apagadas por defecto; seguir navegando no es aceptar), historial de consentimientos en la base de datos, autorización de datos separada y obligatoria en el registro (más autorizaciones opcionales no premarcadas), panel «Privacidad y datos personales» (consultar, retirar autorizaciones, copia JSON, solicitudes de supresión/corrección), y recuperación de formularios en el navegador sin contraseñas, documentos ni datos bancarios (máx. 24 h). Textos legales: borradores sujetos a revisión de un abogado colombiano; NIT, dirección y correo de contacto se completan en Administración → Datos de la empresa. No hay analítica ni marketing instalados: las categorías existen y se respetan (`hasConsent()` en `lib/consent.ts`) cuando se agreguen.
+
+## Documentos en PDF
+
+Visor integrado (pdf.js) con zoom y botón «DESCARGAR DOCUMENTO PDF», PDF con logo, fecha de generación, identificador, versión y numeración de páginas; los compromisos llevan un código QR que apunta a `/verificar/<id>` (verificación pública sin datos personales, con la huella SHA-256 y el estado del registro Blockchain). «Mis documentos» (`/panel/documentos`) lista compromisos y documentos legales con su estado, y cada consulta o descarga queda en `document_downloads` (inmutable). Los PDF de políticas son borradores; el de términos y condiciones de uso no existe todavía.
