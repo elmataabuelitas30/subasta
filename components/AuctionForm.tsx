@@ -7,8 +7,10 @@ import type { Category } from "@/lib/types";
 const pad = (n: number) => String(n).padStart(2, "0");
 const local = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-export function AuctionForm({ userId, categories }: { userId: string; categories: Category[] }) {
-  const [images, setImages] = useState<string[]>([]);
+type AssetLite = { id: string; title: string; description: string; category: string; images: string[] };
+
+export function AuctionForm({ userId, categories, asset }: { userId: string; categories: Category[]; asset?: AssetLite }) {
+  const [images, setImages] = useState<string[]>(asset?.images ?? []);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const now = new Date();
@@ -22,8 +24,8 @@ export function AuctionForm({ userId, categories }: { userId: string; categories
     start(async () => {
       setError("");
       const res = await createAuction({
-        title: String(f.get("title") ?? ""), description: String(f.get("description") ?? ""),
-        category: String(f.get("category") ?? ""), images,
+        title: asset?.title ?? String(f.get("title") ?? ""), description: asset?.description ?? String(f.get("description") ?? ""),
+        category: asset?.category ?? String(f.get("category") ?? ""), images, asset_id: asset?.id ?? null,
         start_price: num("start_price"), reserve_price: reserve ? num("reserve") : null, min_increment: num("min_increment"),
         starts_at: new Date(startsRaw || Date.now()).toISOString(),
         ends_at: new Date(String(f.get("ends_at") ?? "")).toISOString(),
@@ -35,6 +37,14 @@ export function AuctionForm({ userId, categories }: { userId: string; categories
   return (
     <form onSubmit={submit} className="grid gap-6">
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-hot">{error}</p>}
+      {asset ? (
+        <section className="card grid gap-2 p-6">
+          <h2 className="text-lg font-bold">Activo a subastar</h2>
+          <p className="font-semibold">{asset.title}</p>
+          <p className="line-clamp-3 text-sm text-muted">{asset.description}</p>
+          <p className="text-xs text-muted">Los datos y las fotos salen del activo aprobado y no se pueden cambiar aquí.</p>
+        </section>
+      ) : (
       <section className="card grid gap-5 p-6">
         <h2 className="text-lg font-bold">Producto</h2>
         <div><label className="label" htmlFor="title">Nombre del producto</label><input id="title" name="title" className="field" required minLength={4} maxLength={120} /></div>
@@ -47,6 +57,7 @@ export function AuctionForm({ userId, categories }: { userId: string; categories
           <textarea id="description" name="description" className="field min-h-32 py-3" required minLength={10} maxLength={5000} /></div>
         <div><span className="label">Fotografías (hasta 6)</span><ImageUploader userId={userId} bucket="auction-images" urls={images} onChange={setImages} /></div>
       </section>
+      )}
       <section className="card grid gap-5 p-6 sm:grid-cols-3">
         <h2 className="text-lg font-bold sm:col-span-3">Precios</h2>
         <div><label className="label" htmlFor="start_price">Precio inicial (COP)</label><input id="start_price" name="start_price" inputMode="numeric" className="field" required /></div>

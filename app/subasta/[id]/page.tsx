@@ -7,6 +7,7 @@ import { BidPanel } from "@/components/BidPanel";
 import { FollowButton, ReportButton, ViewTracker } from "@/components/AuctionActions";
 import { Gallery } from "@/components/Gallery";
 import { dateTime, money, STATUS_LABEL } from "@/lib/format";
+import { CONDITION_LABEL, INSPECTION_RESULT } from "@/lib/legal";
 import type { BidRow } from "@/lib/types";
 
 type Props = { params: Promise<{ id: string }> };
@@ -31,6 +32,7 @@ export default async function Page({ params }: Props) {
     userId ? sb.from("follows").select("auction_id").eq("auction_id", id).eq("user_id", userId) : Promise.resolve({ data: [] }),
   ]);
   const cat = cats.find((c) => c.slug === a.category);
+  const { data: asset } = a.asset_id ? await sb.from("asset_public").select("*").eq("id", a.asset_id).maybeSingle() : { data: null };
 
   return (
     <div className="container-x py-8">
@@ -45,6 +47,21 @@ export default async function Page({ params }: Props) {
             <h2 className="text-lg font-bold">Descripción</h2>
             <p className="mt-2 whitespace-pre-line leading-relaxed text-muted">{a.description}</p>
           </section>
+          {asset && (
+            <section>
+              <h2 className="text-lg font-bold">Ficha técnica</h2>
+              <dl className="card mt-2 grid gap-x-6 gap-y-2 p-5 text-sm sm:grid-cols-2">
+                {[["Marca", asset.brand], ["Modelo", asset.model], ["Año", asset.year], ["Estado", CONDITION_LABEL[asset.condition]], ["Ubicación", asset.location_city],
+                  ...Object.entries((asset.specs ?? {}) as Record<string, string | number>).map(([k, v]) => {
+                    const f = cat?.specs?.find((x) => x.key === k);
+                    return [f?.label ?? k, `${v}${f?.unit ? " " + f.unit : ""}`];
+                  })].filter(([, v]) => v != null && v !== "").map(([k, v]) => <div key={String(k)} className="flex justify-between gap-3 border-b border-line py-1"><dt className="text-muted">{k}</dt><dd className="font-semibold">{String(v)}</dd></div>)}
+              </dl>
+              <p className="mt-2 text-sm">{asset.inspection_result
+                ? <>Inspección independiente: <strong>{INSPECTION_RESULT[asset.inspection_result]}</strong>.</>
+                : <span className="text-muted">Este activo no tiene inspección registrada: los datos son declarados por el vendedor y verificados solo documentalmente.</span>}</p>
+            </section>
+          )}
         </div>
         <aside className="grid content-start gap-5">
           <div>

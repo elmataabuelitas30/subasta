@@ -8,7 +8,7 @@ export type ActionResult = { error?: string; ok?: string };
 export type NewAuction = {
   title: string; description: string; category: string; images: string[];
   start_price: number; reserve_price: number | null; min_increment: number;
-  starts_at: string; ends_at: string;
+  starts_at: string; ends_at: string; asset_id?: string | null;
 };
 
 export async function createAuction(input: NewAuction): Promise<ActionResult> {
@@ -34,7 +34,7 @@ export async function createAuction(input: NewAuction): Promise<ActionResult> {
   const { data, error } = await sb.from("auctions").insert({
     seller_id: u.user.id, title, description, category: input.category, images: input.images,
     start_price: input.start_price, reserve_price: input.reserve_price, min_increment: input.min_increment,
-    starts_at: s.toISOString(), ends_at: e.toISOString(), current_price: input.start_price,
+    starts_at: s.toISOString(), ends_at: e.toISOString(), current_price: input.start_price, asset_id: input.asset_id ?? null,
   }).select("id").single();
   if (error) return { error: error.message.includes("row-level security") ? "Tu cuenta no puede publicar (suspendida o sin sesión)." : error.message };
   revalidatePath("/");

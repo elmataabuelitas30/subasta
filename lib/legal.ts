@@ -25,3 +25,19 @@ export const ROLE_LABEL: Record<string, string> = {
 export const VERIFICATION_LABEL: Record<string, string> = {
   unverified: "Sin verificar", pending: "En revisión", approved: "Verificada", rejected: "Rechazada",
 };
+
+export const ASSET_STATUS: Record<string, string> = { draft: "Borrador", submitted: "En revisión", approved: "Aprobado", rejected: "Rechazado" };
+export const CONDITION_LABEL: Record<string, string> = {
+  nuevo: "Nuevo", usado_excelente: "Usado · excelente", usado_bueno: "Usado · bueno", usado_regular: "Usado · regular", para_repuestos: "Para repuestos",
+};
+export const ASSET_DOC_LABEL: Record<string, string> = {
+  propiedad: "Documento de propiedad", factura: "Factura de compra", manual: "Manual / ficha del fabricante", certificado: "Certificado técnico", otro: "Otro documento",
+};
+export const INSPECTION_STATUS: Record<string, string> = { requested: "Solicitada", assigned: "Asignada", completed: "Completada", cancelled: "Cancelada" };
+export const INSPECTION_RESULT: Record<string, string> = { apto: "Apto", apto_con_observaciones: "Apto con observaciones", no_apto: "No apto" };
+// Lista de verificación general; el inspector puede añadir o quitar puntos según el equipo.
+export const DEFAULT_CHECKLIST = [
+  "Identificación del equipo (placa / número de serie coincide con los documentos)",
+  "Motor o unidad de potencia", "Sistema hidráulico o neumático", "Sistema eléctrico", "Estructura y chasis",
+  "Cabina, controles e instrumentos", "Desgaste de componentes (neumáticos, orugas, cuchillas, etc.)", "Funcionamiento general en prueba",
+];

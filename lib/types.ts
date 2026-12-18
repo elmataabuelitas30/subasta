@@ -19,10 +19,28 @@ export type Auction = {
   winner_id: string | null;
   views: number;
   reported_count: number;
+  asset_id?: string | null;
   created_at: string;
 };
 
-export type Category = { slug: string; name: string; sort: number };
+export type SpecField = { key: string; label: string; type: "number" | "text"; unit?: string };
+export type Category = { slug: string; name: string; sort: number; active?: boolean; specs?: SpecField[] };
+
+export type Asset = {
+  id: string; owner_id: string; category: string; title: string; description: string;
+  brand: string | null; model: string | null; year: number | null; serial_number: string | null;
+  condition: string; location_city: string; location_detail: string | null;
+  specs: Record<string, string | number>; images: string[];
+  status: "draft" | "submitted" | "approved" | "rejected"; inspection_required: boolean;
+  review_notes: string | null; reviewed_at: string | null; created_at: string;
+};
+export type AssetDoc = { id: string; asset_id: string; kind: string; storage_path: string; file_name: string; created_at: string };
+export type ChecklistItem = { item: string; status: "ok" | "obs" | "fail"; note?: string };
+export type Inspection = {
+  id: string; asset_id: string; inspector_id: string | null; status: "requested" | "assigned" | "completed" | "cancelled";
+  scheduled_at: string | null; completed_at: string | null; result: string | null;
+  checklist: ChecklistItem[]; observations: string | null; report_path: string | null; report_sha256: string | null; created_at: string;
+};
 
 export type Profile = {
   id: string;

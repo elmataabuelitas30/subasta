@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -46,6 +46,7 @@ async function rejects(name, fn, match) {
 const eq = (a, b, m) => { if (String(a) !== String(b)) throw new Error(`${m ?? "valor"}: esperado ${b}, obtenido ${a}`); };
 
 await setup();
+await root("update platform_settings set require_asset_for_auction = false"); // las pruebas de fases previas publican sin activo
 
 console.log("\nRegistro / perfiles");
 await root(`insert into auth.users (id, email, raw_user_meta_data) values
@@ -309,6 +310,110 @@ await ok("solo el admin general edita los datos de empresa", async () => {
   eq((await as(COM, "update platform_settings set nit='1' returning id")).rows.length, 0);
   await as(ADM, "update platform_settings set nit='900.000.000-0', bank_account_number='123456789' where id=1");
   eq((await as(null, "select nit from company_public")).rows[0].nit, "900.000.000-0");
+});
+
+
+console.log("\nFase 2 · activos, documentos e inspecciones");
+const INS = "00000000-0000-0000-0000-0000000000e1";
+await root(`insert into auth.users (id,email,raw_user_meta_data) values ('${INS}','insp@x.co','{"full_name":"Ines Inspectora"}')`);
+await root(`insert into user_roles (user_id, role) values ('${INS}','inspector')`);
+let ASSET, INSP;
+const newAsset = `insert into assets (owner_id,category,title,description,brand,model,year,serial_number,condition,location_city,specs,images)
+  values ($1,'maquinaria-pesada','Excavadora 320 usada','Excavadora en buen estado de funcionamiento','CAT','320D',2015,'SN-12345','usado_bueno','Bogotá','{"hours":5400}','{https://x/foto.jpg}') returning id`;
+await ok("las categorías industriales están activas y las genéricas no", async () => {
+  const r = (await as(null, "select slug from categories where active")).rows.map((x) => x.slug);
+  if (!r.includes("maquinaria-pesada") || r.includes("tecnologia")) throw new Error(r.join());
+});
+await rejects("un comprador sin rol de vendedor no puede registrar activos", () => as(B, newAsset, [B]), "row-level security");
+await ok("un vendedor registra un activo (siempre queda en borrador)", async () => {
+  ASSET = (await as(A, newAsset.replace("'{https", "'{https"), [A])).rows[0].id;
+  eq((await as(A, "select status from assets where id=$1", [ASSET])).rows[0].status, "draft");
+});
+await ok("no puede crear el activo ya aprobado", async () => {
+  const r = await as(A, newAsset.replace("returning id", "returning status"), [A]);
+  eq(r.rows[0].status, "draft");
+});
+await rejects("no puede enviarlo a revisión sin documento de propiedad", () => as(A, "update assets set status='submitted' where id=$1", [ASSET]), "propiedad");
+await ok("sube el documento de propiedad (solo en su ruta)", async () => {
+  await as(A, "insert into asset_documents (asset_id,kind,storage_path,file_name) values ($1,'propiedad',$2,'tarjeta.pdf')", [ASSET, `${A}/${ASSET}/tarjeta.pdf`]);
+});
+await rejects("no puede subir documentos en la ruta de otro", () => as(A, "insert into asset_documents (asset_id,kind,storage_path,file_name) values ($1,'factura',$2,'x.pdf')", [ASSET, `${B}/${ASSET}/x.pdf`]), "Ruta");
+await rejects("otro usuario no puede subir documentos a un activo ajeno", () => as(B, "insert into asset_documents (asset_id,kind,storage_path,file_name) values ($1,'factura',$2,'x.pdf')", [ASSET, `${A}/${ASSET}/x.pdf`]), "no encontrado");
+await ok("lo envía a revisión", async () => { await as(A, "update assets set status='submitted' where id=$1", [ASSET]); });
+await rejects("en revisión ya no puede editarlo", () => as(A, "update assets set title='Otro titulo' where id=$1", [ASSET]), "revisión");
+await rejects("no puede aprobarse a sí mismo", () => as(A, "update assets set status='approved' where id=$1", [ASSET]), "revisión");
+await rejects("el mismo número de serie no puede estar dos veces en revisión", async () => {
+  const id = (await as(A, newAsset, [A])).rows[0].id;
+  await as(A, "insert into asset_documents (asset_id,kind,storage_path,file_name) values ($1,'propiedad',$2,'t.pdf')", [id, `${A}/${id}/t.pdf`]);
+  await as(A, "update assets set status='submitted' where id=$1", [id]);
+}, "duplicate");
+await ok("el público no ve activos que no están aprobados", async () => { eq((await as(null, "select * from asset_public")).rows.length, 0); });
+await ok("un tercero no ve el activo ni sus documentos", async () => {
+  eq((await as(B, "select id from assets where id=$1", [ASSET])).rows.length, 0);
+  eq((await as(B, "select id from asset_documents")).rows.length, 0);
+});
+await rejects("el admin no puede editar datos del activo, solo revisarlo", () => as(ADM, "update assets set title='Cambiado por admin' where id=$1", [ASSET]), "solo pueden revisar");
+await rejects("rechazar exige un motivo", () => as(ADM, "update assets set status='rejected' where id=$1", [ASSET]), "motivo");
+await ok("el admin exige inspección y solicita la inspección", async () => {
+  await as(ADM, "update assets set inspection_required=true where id=$1", [ASSET]);
+  INSP = (await as(ADM, "insert into inspections (asset_id) values ($1) returning id", [ASSET])).rows[0].id;
+  eq((await as(ADM, "select status from inspections where id=$1", [INSP])).rows[0].status, "requested");
+});
+await rejects("no se puede aprobar sin la inspección exigida", () => as(ADM, "update assets set status='approved' where id=$1", [ASSET]), "inspección");
+await rejects("no hay dos inspecciones abiertas del mismo activo", () => as(ADM, "insert into inspections (asset_id) values ($1)", [ASSET]), "duplicate");
+await rejects("no se asigna a quien no es inspector", () => as(ADM, "update inspections set inspector_id=$2 where id=$1", [INSP, B]), "inspector");
+await rejects("el dueño no puede ser el inspector de su activo", async () => {
+  await root("insert into user_roles (user_id, role) values ($1,'inspector') on conflict do nothing", [A]);
+  await as(ADM, "update inspections set inspector_id=$2 where id=$1", [INSP, A]);
+}, "propio");
+await root("delete from user_roles where user_id=$1 and role='inspector'", [A]);
+await ok("el admin asigna a la inspectora", async () => {
+  await as(ADM, "update inspections set inspector_id=$2 where id=$1", [INSP, INS]);
+  eq((await as(INS, "select status from inspections where id=$1", [INSP])).rows[0].status, "assigned");
+});
+await ok("la inspectora ve el activo y sus documentos; los demás no", async () => {
+  eq((await as(INS, "select id from assets where id=$1", [ASSET])).rows.length, 1);
+  eq((await as(INS, "select id from asset_documents where asset_id=$1", [ASSET])).rows.length, 1);
+  eq((await as(C, "select id from inspections")).rows.length, 0);
+});
+await rejects("el admin no puede cerrar ni escribir el resultado de la inspección", () => as(ADM, "update inspections set result='apto' where id=$1", [INSP]), "inspector asignado");
+await rejects("el dueño no puede tocar la inspección", async () => { eq((await as(A, "update inspections set result='apto' where id=$1 returning id", [INSP])).rows.length, 0); throw new Error("0 filas"); }, "0 filas");
+await rejects("no se cierra sin informe PDF", () => as(INS, `update inspections set status='completed', result='apto', checklist='[{"item":"motor","status":"ok"}]' where id=$1`, [INSP]), "informe");
+await rejects("no se cierra sin lista de verificación", () => as(INS, `update inspections set status='completed', result='apto', report_path='p', report_sha256=repeat('a',64) where id=$1`, [INSP]), "lista");
+await ok("la inspectora cierra con resultado, lista e informe con hash", async () => {
+  await as(INS, `update inspections set status='completed', result='apto_con_observaciones', observations='Fuga menor',
+    checklist='[{"item":"motor","status":"ok"},{"item":"hidráulico","status":"obs","note":"fuga"}]', report_path='a/b.pdf', report_sha256=repeat('b',64) where id=$1`, [INSP]);
+  eq((await as(A, "select status from inspections where id=$1", [INSP])).rows[0].status, "completed");
+});
+await rejects("una inspección cerrada es inmutable (ni la inspectora)", () => as(INS, "update inspections set result='apto' where id=$1", [INSP]), "cerrada");
+await ok("el dueño recibe aviso de la inspección", async () => {
+  const r = (await as(A, "select type from notifications where user_id=$1", [A])).rows.map((x) => x.type);
+  if (!r.includes("inspection_done")) throw new Error(r.join());
+});
+await ok("aprobado: el activo ya cumple, el admin lo aprueba", async () => {
+  await as(ADM, "update assets set status='approved' where id=$1", [ASSET]);
+  eq((await as(null, "select inspection_result r from asset_public where id=$1", [ASSET])).rows[0].r, "apto_con_observaciones");
+});
+await ok("la vista pública no expone serie, propietario ni documentos", async () => {
+  const r = (await as(null, "select * from asset_public")).rows[0];
+  for (const k of ["serial_number", "owner_id", "storage_path"]) if (k in r) throw new Error("expone " + k);
+});
+await rejects("aprobado no se puede editar", () => as(A, "update assets set title='Nuevo titulo' where id=$1", [ASSET]), "aprobado");
+console.log("  · subastas desde activos");
+await root("update platform_settings set require_asset_for_auction = true");
+const aucSql = `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price,asset_id)
+  values ($1,'Excavadora 320','descripcion larga ok','maquinaria-pesada',1000000,now(),now()+interval '2 days',1000000,$2) returning id`;
+await rejects("con la regla activa no se subasta sin activo", () => as(A, aucSql.replace(",$2)", ",null)"), [A]), "activo aprobado");
+await rejects("no se subasta el activo de otro", () => as(V, aucSql, [V, ASSET]), "no te pertenece");
+await ok("el dueño subasta su activo aprobado", async () => { await as(A, aucSql, [A, ASSET]); });
+await rejects("el mismo activo no tiene dos subastas vigentes", () => as(A, aucSql, [A, ASSET]), "vigente");
+await ok("auditoría de la fase 2 completa e íntegra", async () => {
+  const r = (await as(ADM, "select action from audit_logs")).rows.map((x) => x.action);
+  for (const a of ["asset.created", "asset_document.uploaded", "asset.submitted", "inspection.requested", "inspection.assigned", "inspection.completed", "asset.approved"])
+    if (!r.includes(a)) throw new Error("falta " + a);
+  const h = (await root("select details::text d from audit_logs where action='inspection.completed'")).rows[0].d;
+  if (!h.includes("bbbbbbbb")) throw new Error("el informe no quedó con su hash en la auditoría");
+  eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, null);
 });
 
 console.log("  · auditoría");

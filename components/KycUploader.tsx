@@ -8,12 +8,12 @@ import { DOC_LABEL } from "@/lib/legal";
 type Doc = { id: string; kind: string; file_name: string; storage_path: string; status: string; review_notes: string | null };
 const STATUS: Record<string, string> = { pending: "En revisión", approved: "Aprobado", rejected: "Rechazado" };
 
-export function SignedLink({ path, label = "Ver" }: { path: string; label?: string }) {
+export function SignedLink({ path, label = "Ver", bucket = "kyc-documents" }: { path: string; label?: string; bucket?: string }) {
   const [err, setErr] = useState("");
   return (
     <>
       <button type="button" className="text-sm font-semibold text-brand hover:underline" onClick={async () => {
-        const { data, error } = await createClient().storage.from("kyc-documents").createSignedUrl(path, 120);
+        const { data, error } = await createClient().storage.from(bucket).createSignedUrl(path, 120);
         if (error || !data) setErr("No se pudo abrir"); else window.open(data.signedUrl, "_blank", "noopener");
       }}>{label}</button>
       {err && <span className="text-xs text-hot"> {err}</span>}

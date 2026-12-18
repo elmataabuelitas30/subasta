@@ -25,7 +25,7 @@ export async function getProfile(): Promise<Profile | null> {
 
 export async function getCategories(): Promise<Category[]> {
   const sb = await createClient();
-  const { data } = await sb.from("categories").select("*").order("sort");
+  const { data } = await sb.from("categories").select("*").eq("active", true).order("sort");
   return (data as Category[]) ?? [];
 }
 

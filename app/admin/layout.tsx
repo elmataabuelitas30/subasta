@@ -8,6 +8,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const tabs = [
     me.isAdmin && { href: "/admin", label: "Resumen y moderación" },
     me.isAdmin && { href: "/admin/verificaciones", label: "Verificaciones" },
+    me.isAdmin && { href: "/admin/activos", label: "Activos e inspecciones" },
     me.isAdmin && { href: "/admin/usuarios", label: "Usuarios y roles" },
     me.isSuper && { href: "/admin/empresa", label: "Datos de la empresa" },
     (me.isSuper || me.isAuditor) && { href: "/admin/auditoria", label: "Auditoría" },
