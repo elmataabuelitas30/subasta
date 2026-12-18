@@ -15,9 +15,12 @@ export async function Navbar() {
       sb.from("notifications").select("id", { count: "exact", head: true }).eq("read", false),
       sb.from("profiles").select("full_name, role").eq("id", user.id).single(),
     ]);
+    const { data: rs } = await sb.from("user_roles").select("role").eq("user_id", user.id);
+    const roles = (rs ?? []).map((r) => r.role as string);
+    isAdmin = roles.some((r) => ["admin_general", "admin_comercial", "auditor"].includes(r));
     unread = count ?? 0;
     name = p?.full_name ?? "";
-    isAdmin = p?.role === "admin";
+    isAdmin = isAdmin || p?.role === "admin";
   }
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur">

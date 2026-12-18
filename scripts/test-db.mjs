@@ -21,7 +21,8 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  await db.exec(readFileSync(new URL("../supabase/migrations/0001_core.sql", import.meta.url), "utf8"));
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql"])
+    await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
 // Ejecuta como un usuario (rol authenticated) o anónimo, igual que PostgREST.
@@ -53,6 +54,7 @@ await root(`insert into auth.users (id, email, raw_user_meta_data) values
   ('${C}', 'c@x.co', '{}'),
   ('${ADM}', 'admin@x.co', '{"full_name":"Admin"}')`);
 await root(`update profiles set role = 'admin' where id = '${ADM}'`);
+await root(`insert into user_roles (user_id, role) values ('${A}', 'seller')`); // los vendedores se habilitan por rol
 await ok("el trigger crea el perfil con nombre y ciudad", async () => {
   const r = await as(A, "select full_name, city from profiles where id = $1", [A]);
   eq(r.rows[0].full_name, "Ana Vendedora"); eq(r.rows[0].city, "Cali");
@@ -234,6 +236,105 @@ await ok("el admin retira una publicación y el vendedor es notificado", async (
   eq((await root("select count(*)::int n from notifications where type='removed' and auction_id=$1", [id])).rows[0].n, 1);
   eq((await as(C, "select * from auctions where id=$1", [id])).rows.length, 0, "visible para otros");
   eq((await as(A, "select * from auctions where id=$1", [id])).rows.length, 1, "visible para el dueño");
+});
+
+console.log("\nFase 1: identidad, KYC, empresa y auditoría");
+const V = "00000000-0000-0000-0000-0000000000f1", J = "00000000-0000-0000-0000-0000000000f2";
+const COM = "00000000-0000-0000-0000-0000000000f3", AUD = "00000000-0000-0000-0000-0000000000f4", N = "00000000-0000-0000-0000-0000000000f5";
+await root(`insert into auth.users (id, email, raw_user_meta_data) values
+  ('${V}', 'v@x.co', '{"full_name":"Vera Vendedora","person_type":"natural","document_type":"CC","document_number":"1020304050","wants_to_sell":true,"terms_version":"borrador-1","privacy_version":"borrador-1","consent_ip":"203.0.113.9"}'),
+  ('${J}', 'j@empresa.co', '{"full_name":"Jorge Representante","person_type":"juridica","company_name":"Maquinas del Sur SAS","nit":"900 123 456-1","document_type":"CC","document_number":"79000111"}'),
+  ('${COM}', 'com@x.co', '{"full_name":"Comercial"}'), ('${AUD}', 'aud@x.co', '{"full_name":"Auditor"}')`);
+await root(`insert into user_roles (user_id, role) values ('${COM}', 'admin_comercial'), ('${AUD}', 'auditor')`);
+await ok("el registro guarda tipo de documento, número y rol comprador", async () => {
+  const p = (await as(V, "select person_type, document_type, document_number, verification_status from profiles where id=$1", [V])).rows[0];
+  eq(p.document_type, "CC"); eq(p.document_number, "1020304050"); eq(p.verification_status, "unverified");
+  eq((await as(V, "select role from user_roles where user_id=$1", [V])).rows.map((r) => r.role).join(), "buyer");
+});
+await ok("persona jurídica: se crea la empresa con NIT normalizado", async () => {
+  const c = (await as(J, "select legal_name, nit, legal_rep_name from companies")).rows[0];
+  eq(c.legal_name, "Maquinas del Sur SAS"); eq(c.nit, "900123456-1"); eq(c.legal_rep_name, "Jorge Representante");
+});
+await ok("se registran los consentimientos con versión e IP", async () => {
+  const r = (await as(V, "select kind, version, ip from consents order by kind")).rows;
+  eq(r.length, 2); eq(r[0].version, "borrador-1"); eq(r[0].ip, "203.0.113.9");
+});
+await rejects("no se permite repetir el mismo documento de identidad", () => root(`insert into auth.users (id, email, raw_user_meta_data) values ('${N}', 'n@x.co', '{"full_name":"Duplicado","document_type":"CC","document_number":"1020304050"}')`), "unique");
+await rejects("un comprador sin rol de vendedor no puede publicar", () => as(V, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'No habilitado','descripcion larga ok','otros',10,now(),now()+interval '1 day',10)`, [V]));
+await rejects("nadie se asigna roles a sí mismo", () => as(V, "insert into user_roles (user_id, role) values ($1,'admin_general')", [V]));
+await rejects("el admin comercial no asigna roles", () => as(COM, "insert into user_roles (user_id, role) values ($1,'inspector')", [V]));
+await ok("el admin general asigna un rol", async () => { await as(ADM, "insert into user_roles (user_id, role) values ($1,'inspector')", [V]); });
+
+console.log("  · verificación de identidad");
+await rejects("no se puede auto-aprobar la verificación", () => as(V, "update profiles set verification_status='approved' where id=$1", [V]), "administrador");
+await rejects("no se envía a verificación sin documentos", () => as(V, "update profiles set verification_status='pending' where id=$1", [V]), "Faltan documentos");
+let doc;
+await ok("el documento subido queda 'pending' aunque el cliente diga 'approved'", async () => {
+  const r = await as(V, "insert into user_documents (user_id, kind, storage_path, file_name, status) values ($1,'documento_identidad',$2,'cc.pdf','approved') returning *", [V, `${V}/cc.pdf`]);
+  doc = r.rows[0]; eq(doc.status, "pending");
+});
+await rejects("no se puede apuntar a la carpeta de otro usuario", () => as(V, "insert into user_documents (user_id, kind, storage_path, file_name) values ($1,'rut',$2,'x.pdf')", [V, `${B}/x.pdf`]), "Ruta");
+await ok("otro usuario no ve los documentos ajenos; el admin sí", async () => {
+  eq((await as(C, "select * from user_documents")).rows.length, 0);
+  eq((await as(ADM, "select * from user_documents")).rows.length, 1);
+});
+await ok("el dueño no puede aprobar su propio documento (RLS)", async () => {
+  eq((await as(V, "update user_documents set status='approved' where id=$1 returning id", [doc.id])).rows.length, 0);
+});
+await ok("con documentos, el usuario envía a verificación", async () => { await as(V, "update profiles set verification_status='pending' where id=$1", [V]); });
+await rejects("tras enviar, no puede cambiar su número de documento", () => as(V, "update profiles set document_number='999999999' where id=$1", [V]), "identificación");
+await ok("el admin aprueba el documento y la verificación", async () => {
+  await as(ADM, "update user_documents set status='approved' where id=$1", [doc.id]);
+  const d = (await root("select status, reviewer_id from user_documents where id=$1", [doc.id])).rows[0];
+  eq(d.status, "approved"); eq(d.reviewer_id, ADM);
+  await as(COM, "update profiles set verification_status='approved' where id=$1", [V]);
+});
+await ok("al aprobar, quien quería vender recibe el rol de vendedor", async () => {
+  const roles = (await as(V, "select role from user_roles where user_id=$1 order by role", [V])).rows.map((r) => r.role).join();
+  if (!roles.includes("seller")) throw new Error("roles: " + roles);
+});
+await ok("ya como vendedor verificado puede publicar", async () => {
+  await as(V, `insert into auctions (seller_id,title,description,category,start_price,starts_at,ends_at,current_price) values ($1,'Equipo verificado','descripcion larga ok','otros',10,now(),now()+interval '1 day',10)`, [V]);
+});
+
+console.log("  · datos de la empresa");
+await ok("anónimo ve solo los datos públicos de la empresa", async () => {
+  const r = (await as(null, "select * from company_public")).rows[0];
+  eq(r.legal_name, "INGESERVE S.A.S."); eq(r.nit, null, "NIT no inventado");
+  if ("bank_account_number" in r) throw new Error("expone datos bancarios");
+});
+await ok("un usuario normal no lee ajustes (bancarios) de la plataforma", async () => { eq((await as(V, "select * from platform_settings")).rows.length, 0); });
+await ok("solo el admin general edita los datos de empresa", async () => {
+  eq((await as(V, "update platform_settings set nit='1' returning id")).rows.length, 0);
+  eq((await as(COM, "update platform_settings set nit='1' returning id")).rows.length, 0);
+  await as(ADM, "update platform_settings set nit='900.000.000-0', bank_account_number='123456789' where id=1");
+  eq((await as(null, "select nit from company_public")).rows[0].nit, "900.000.000-0");
+});
+
+console.log("  · auditoría");
+await ok("las acciones críticas quedan en el registro de auditoría", async () => {
+  const r = (await as(ADM, "select action from audit_logs")).rows.map((x) => x.action);
+  for (const a of ["user.registered", "role.granted", "document.uploaded", "document.approved", "verification.pending", "verification.approved", "settings.updated"])
+    if (!r.includes(a)) throw new Error("falta " + a);
+});
+await ok("la auditoría no guarda el valor de campos sensibles (solo qué campo cambió)", async () => {
+  const r = (await root("select details::text d from audit_logs where action='settings.updated'")).rows;
+  if (r.some((x) => x.d.includes("123456789"))) throw new Error("guardó el número de cuenta");
+  if (!r.some((x) => x.d.includes("bank_account_number"))) throw new Error("no registró el campo");
+});
+await ok("un usuario normal no ve la auditoría; el auditor sí", async () => {
+  eq((await as(V, "select * from audit_logs")).rows.length, 0);
+  if (!(await as(AUD, "select * from audit_logs")).rows.length) throw new Error("el auditor no ve nada");
+});
+await rejects("el registro de auditoría no se puede modificar", () => root("update audit_logs set action='x'"), "inmutable");
+await rejects("ni borrar", () => root("delete from audit_logs"), "inmutable");
+await ok("la cadena de hashes es íntegra", async () => { eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, null); });
+await ok("si alguien altera un registro (saltando la protección), se detecta", async () => {
+  await root("alter table audit_logs disable trigger audit_logs_no_change");
+  const id = (await root("select id from audit_logs order by id limit 1 offset 3")).rows[0].id;
+  await root("update audit_logs set details = '{\"forjado\":true}' where id=$1", [id]);
+  await root("alter table audit_logs enable trigger audit_logs_no_change");
+  eq((await as(AUD, "select verify_audit_chain() v")).rows[0].v, id);
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);

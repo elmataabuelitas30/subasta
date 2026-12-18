@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getProfile, tick } from "@/lib/queries";
+import { tick } from "@/lib/queries";
+import { getAccess } from "@/lib/access";
 import { adminResolveReport, adminSetAuctionStatus, adminSetSuspended } from "@/app/actions/auctions";
 import { dateTime, money, STATUS_LABEL } from "@/lib/format";
 import type { Auction, Profile } from "@/lib/types";
@@ -12,8 +13,10 @@ export const metadata: Metadata = { title: "Administración" };
 type Report = { id: string; reason: string; created_at: string; status: string; auction_id: string; auction: { title: string } | { title: string }[] | null };
 
 export default async function Page() {
-  const me = await getProfile();
-  if (!me || me.role !== "admin") notFound();
+  const acc = await getAccess();
+  if (acc && !acc.isAdmin && acc.isAuditor) redirect("/admin/auditoria");
+  if (!acc?.isAdmin) notFound();
+  const me = acc.profile;
   await tick();
   const sb = await createClient();
   const [{ data: stats }, { data: reports }, { data: auctions }, { data: users }] = await Promise.all([
@@ -31,7 +34,7 @@ export default async function Page() {
   const t = (x: { title: string } | { title: string }[] | null) => (Array.isArray(x) ? x[0]?.title : x?.title) ?? "(eliminada)";
 
   return (
-    <div className="container-x py-8">
+    <div>
       <h1 className="text-3xl font-bold">Administración</h1>
       <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {cards.map(([k, v]) => <div key={k} className="card p-4"><div className="text-sm text-muted">{k}</div><div className="text-2xl font-extrabold">{v}</div></div>)}

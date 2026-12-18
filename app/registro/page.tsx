@@ -7,9 +7,9 @@ export const metadata: Metadata = { title: "Crear cuenta" };
 export default function Page() {
   return (
     <div className="container-x flex justify-center py-14">
-      <div className="card w-full max-w-lg p-8">
+      <div className="card w-full max-w-2xl p-8">
         <h1 className="text-2xl font-bold">Crea tu cuenta</h1>
-        <p className="mb-6 mt-1 text-sm text-muted">Verificaremos tu correo antes de que puedas pujar o vender.</p>
+        <p className="mb-6 mt-1 text-sm text-muted">Verificaremos tu correo y tu identidad antes de que puedas vender.</p>
         <RegisterForm />
         <p className="mt-6 text-center text-sm text-muted">¿Ya tienes cuenta? <Link href="/login" className="font-semibold text-brand hover:underline">Ingresa</Link></p>
       </div>

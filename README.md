@@ -6,18 +6,23 @@ Toda la lógica crítica (pujas, cierre, permisos, anti-fraude) vive en **Postgr
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql` y `0002_supabase.sql`.
-   (`0002` crea los buckets de fotos, activa Realtime y programa el cierre automático con `pg_cron`.)
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql` y `0004_supabase_fase1.sql`.
+   (`0002` crea los buckets de fotos, activa Realtime y programa el cierre con `pg_cron`; `0004` crea el bucket privado de documentos de verificación.)
 3. En **Authentication → URL Configuration** pon `http://localhost:3000` como Site URL y añade
    `http://localhost:3000/auth/callback` a Redirect URLs. Deja activada la confirmación de correo.
 4. `copy .env.example .env.local` y rellena la URL y las claves (Project Settings → API).
 5. `npm install` y `npm run dev` → http://localhost:3000
 
-### Primer administrador
+### Primer administrador general
 Regístrate normalmente y luego, en el SQL Editor:
 ```sql
-update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'tu@correo.com');
+insert into public.user_roles (user_id, role)
+select id, 'admin_general' from auth.users where email = 'tu@correo.com';
 ```
+Desde **Admin → Datos de la empresa** diligencia NIT, dirección, contacto y cuenta bancaria (nada viene precargado).
+
+### Roles
+admin_general, admin_comercial, seller, buyer, inspector, auditor, operations. Se asignan en **Admin → Usuarios y roles**. El rol *seller* se otorga automáticamente al aprobar la verificación de quien indicó que quiere vender.
 
 ### Cierre automático y correos
 - `pg_cron` ejecuta `tick_auctions()` cada minuto (cierra, elige ganador, avisa).
@@ -36,3 +41,9 @@ cierre automático, notificaciones, RLS/permisos, reportes y administración.
 Pujas solo por `place_bid()` (sin INSERT directo), el vendedor no puede pujar en lo suyo, no se puja contra uno mismo,
 límite de 10 pujas/minuto, tope de 10× el precio actual, extensión de 2 min si pujan al final, límite de 10
 publicaciones/hora, edición bloqueada con pujas, historial anonimizado, reportes con moderación y suspensión de cuentas.
+
+
+## Estado por fases
+- **Fase 1 (hecha):** registro persona natural/jurídica, consentimientos (Ley 1581), roles, verificación de identidad con documentos privados, datos de empresa editables, auditoría inmutable con cadena de hashes.
+- Fases 2–9 (activos e inspecciones, motor de subastas ampliado, garantías/comisiones, compromisos y firma, blockchain, pagos, disputas, despliegue): pendientes.
+- Los textos legales son **borradores** y requieren revisión de un abogado colombiano.

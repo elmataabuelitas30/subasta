@@ -1,16 +1,29 @@
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
 
-export function Footer() {
+export async function Footer() {
+  const sb = await createClient();
+  const { data } = await sb.from("company_public").select("*").maybeSingle();
+  const c = data as { legal_name?: string; nit?: string; address?: string; city?: string; email?: string; phone?: string } | null;
   return (
     <footer className="mt-20 border-t border-line bg-surface">
-      <div className="container-x flex flex-wrap items-center justify-between gap-4 py-8 text-sm text-muted">
-        <span className="font-semibold text-ink">Ingeserve S.A.S</span>
-        <nav className="flex flex-wrap gap-5">
+      <div className="container-x grid gap-6 py-8 text-sm text-muted md:grid-cols-[1.3fr_1fr_1fr]">
+        <div>
+          <div className="font-semibold text-ink">{c?.legal_name ?? "Ingeserve S.A.S."}</div>
+          {c?.nit && <div>NIT {c.nit}</div>}
+          {(c?.address || c?.city) && <div>{[c.address, c.city].filter(Boolean).join(", ")}</div>}
+          {c?.email && <div>{c.email}</div>}
+          {c?.phone && <div>{c.phone}</div>}
+        </div>
+        <nav className="grid content-start gap-1.5" aria-label="Plataforma">
           <Link href="/subastas" className="hover:text-brand">Explorar</Link>
           <Link href="/vender" className="hover:text-brand">Vender</Link>
           <Link href="/panel" className="hover:text-brand">Mi panel</Link>
         </nav>
-        <span>Las ofertas son vinculantes. Puja con responsabilidad.</span>
+        <nav className="grid content-start gap-1.5" aria-label="Legal">
+          <Link href="/legal/condiciones" className="hover:text-brand">Condiciones de venta y pago</Link>
+          <Link href="/legal/privacidad" className="hover:text-brand">Política de datos personales</Link>
+        </nav>
       </div>
     </footer>
   );

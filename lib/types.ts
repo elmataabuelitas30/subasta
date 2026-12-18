@@ -32,6 +32,13 @@ export type Profile = {
   avatar_url: string | null;
   role: "user" | "admin";
   suspended: boolean;
+  person_type: "natural" | "juridica";
+  document_type: string | null;
+  document_number: string | null;
+  address: string | null;
+  wants_to_sell: boolean;
+  verification_status: "unverified" | "pending" | "approved" | "rejected";
+  verification_notes: string | null;
   created_at: string;
 };
 

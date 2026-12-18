@@ -2,6 +2,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { DOC_TYPES, PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 
 export type FormState = { error?: string; ok?: string; values?: Record<string, string> } | undefined;
 
@@ -26,26 +27,53 @@ function authError(msg: string) {
 }
 
 export async function signUp(_: FormState, f: FormData): Promise<FormState> {
+  const person_type = str(f, "person_type") === "juridica" ? "juridica" : "natural";
+  const company_name = str(f, "company_name"), nit = str(f, "nit").replace(/[\s.]/g, "");
   const full_name = str(f, "full_name"), email = str(f, "email").toLowerCase();
+  const document_type = str(f, "document_type"), document_number = str(f, "document_number").replace(/[\s.]/g, "");
+  const phone = str(f, "phone"), city = str(f, "city"), address = str(f, "address");
   const password = String(f.get("password") ?? ""), confirm = String(f.get("confirm") ?? "");
-  const phone = str(f, "phone"), city = str(f, "city");
-  const values = { full_name, email, phone, city };
-  if (full_name.length < 2) return { error: "Escribe tu nombre completo.", values };
+  const wants_to_sell = f.get("wants_to_sell") === "on";
+  const values = { person_type, company_name, nit, full_name, email, document_type, document_number, phone, city, address, wants_to_sell: wants_to_sell ? "on" : "", };
+
+  if (person_type === "juridica") {
+    if (company_name.length < 2) return { error: "Escribe la razón social.", values };
+    if (!/^\d{6,10}-?\d?$/.test(nit)) return { error: "El NIT no es válido (ej. 900123456-1).", values };
+  }
+  if (full_name.length < 2) return { error: person_type === "juridica" ? "Escribe el nombre del representante legal." : "Escribe tu nombre completo.", values };
+  if (!(document_type in DOC_TYPES)) return { error: person_type === "juridica" ? "Elige el tipo de documento del representante." : "Elige tu tipo de documento.", values };
+  if (!/^[A-Za-z0-9]{4,20}$/.test(document_number)) return { error: "El número de documento no es válido.", values };
   if (!EMAIL.test(email)) return { error: "Escribe un correo válido.", values };
+  if (!/^[0-9+\s()-]{7,20}$/.test(phone)) return { error: "Escribe un teléfono válido.", values };
+  if (address.length < 5) return { error: "Escribe la dirección.", values };
+  if (city.length < 2) return { error: "Escribe la ciudad.", values };
   if (password.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres.", values };
   if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return { error: "Usa letras y números en la contraseña.", values };
   if (password !== confirm) return { error: "Las contraseñas no coinciden.", values };
-  if (phone && !/^[0-9+\s()-]{7,20}$/.test(phone)) return { error: "El teléfono no es válido.", values };
+  if (f.get("accept_terms") !== "on" || f.get("accept_privacy") !== "on")
+    return { error: "Debes aceptar los términos y la política de tratamiento de datos para registrarte.", values };
 
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "";
   const sb = await createClient();
   const { data, error } = await sb.auth.signUp({
     email, password,
-    options: { data: { full_name, phone, city }, emailRedirectTo: `${await siteUrl()}/auth/callback?next=/panel` },
+    options: {
+      data: {
+        person_type, company_name, nit, full_name, document_type, document_number, phone, city, address, wants_to_sell,
+        terms_version: TERMS_VERSION, privacy_version: PRIVACY_VERSION, consent_ip: ip, consent_ua: h.get("user-agent") ?? "",
+      },
+      emailRedirectTo: `${await siteUrl()}/auth/callback?next=/panel/verificacion`,
+    },
   });
-  if (error) return { error: authError(error.message), values };
+  if (error) {
+    if (error.message.toLowerCase().includes("database error"))
+      return { error: "No pudimos crear la cuenta. Verifica que el documento o el NIT no estén ya registrados.", values };
+    return { error: authError(error.message), values };
+  }
   // Correo ya registrado (Supabase no lo revela): identities vacío.
   if (data.user && data.user.identities?.length === 0) return { error: "Ya existe una cuenta con ese correo.", values };
-  if (data.session) redirect("/panel");
+  if (data.session) redirect("/panel/verificacion");
   return { ok: `Te enviamos un correo a ${email}. Ábrelo y confirma tu cuenta para poder ingresar.` };
 }
 

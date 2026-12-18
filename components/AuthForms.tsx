@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { signIn, signUp, forgotPassword, resetPassword, type FormState } from "@/app/actions/auth";
+import { DOC_TYPES } from "@/lib/legal";
 
 function Msg({ s }: { s: FormState }) {
   if (!s) return null;
@@ -46,18 +47,56 @@ export function LoginForm({ next }: { next?: string }) {
 
 export function RegisterForm() {
   const [s, action, pending] = useActionState(signUp, undefined);
+  const [type, setType] = useState<"natural" | "juridica">(s?.values?.person_type === "juridica" ? "juridica" : "natural");
   if (s?.ok) return <Msg s={s} />;
+  const v = s?.values;
+  const j = type === "juridica";
   return (
     <form action={action} className="grid gap-4">
-      <F id="full_name" label="Nombre completo" autoComplete="name" required minLength={2} defaultValue={s?.values?.full_name} />
-      <F id="email" label="Correo electrónico" type="email" autoComplete="email" required defaultValue={s?.values?.email} />
+      <fieldset className="grid grid-cols-2 gap-2">
+        <legend className="label">Tipo de cuenta</legend>
+        {([["natural", "Persona natural"], ["juridica", "Empresa (persona jurídica)"]] as const).map(([val, lbl]) => (
+          <label key={val} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-sm font-semibold ${type === val ? "border-brand bg-brand-soft text-brand" : "border-line"}`}>
+            <input type="radio" name="person_type" value={val} checked={type === val} onChange={() => setType(val)} className="accent-[#5b3df5]" />{lbl}
+          </label>
+        ))}
+      </fieldset>
+      {j && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <F id="company_name" label="Razón social" required defaultValue={v?.company_name} />
+          <F id="nit" label="NIT" required placeholder="900123456-1" defaultValue={v?.nit} />
+        </div>
+      )}
+      <F id="full_name" label={j ? "Representante legal (nombre completo)" : "Nombre completo"} autoComplete="name" required minLength={2} defaultValue={v?.full_name} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <F id="phone" label="Teléfono (opcional)" type="tel" autoComplete="tel" defaultValue={s?.values?.phone} />
-        <F id="city" label="Ciudad (opcional)" autoComplete="address-level2" defaultValue={s?.values?.city} />
+        <div>
+          <label className="label" htmlFor="document_type">{j ? "Tipo de documento del representante" : "Tipo de documento"}</label>
+          <select id="document_type" name="document_type" className="field" required defaultValue={v?.document_type ?? ""}>
+            <option value="" disabled>Elige…</option>
+            {Object.entries(DOC_TYPES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+          </select>
+        </div>
+        <F id="document_number" label={j ? "Número de documento del representante" : "Número de documento"} required defaultValue={v?.document_number} />
       </div>
+      <F id="email" label={j ? "Correo corporativo" : "Correo electrónico"} type="email" autoComplete="email" required defaultValue={v?.email} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <F id="phone" label="Teléfono" type="tel" autoComplete="tel" required defaultValue={v?.phone} />
+        <F id="city" label="Ciudad" autoComplete="address-level2" required defaultValue={v?.city} />
+      </div>
+      <F id="address" label={j ? "Dirección comercial" : "Dirección"} autoComplete="street-address" required defaultValue={v?.address} />
       <P id="password" label="Contraseña" autoComplete="new-password" required minLength={8} aria-describedby="pw-hint" />
       <p id="pw-hint" className="-mt-2 text-xs text-muted">Mínimo 8 caracteres, con letras y números.</p>
       <P id="confirm" label="Confirmar contraseña" autoComplete="new-password" required minLength={8} />
+      <label className="flex items-start gap-2.5 text-sm">
+        <input type="checkbox" name="wants_to_sell" defaultChecked={v?.wants_to_sell === "on"} className="mt-1 size-4 accent-[#5b3df5]" />
+        <span>Quiero también <strong>vender</strong> bienes en la plataforma (requiere verificación).</span>
+      </label>
+      <div className="grid gap-2 rounded-lg bg-surface p-3.5 text-sm">
+        <label className="flex items-start gap-2.5"><input type="checkbox" name="accept_terms" required className="mt-1 size-4 accent-[#5b3df5]" />
+          <span>Acepto los <Link href="/legal/condiciones" target="_blank" className="font-semibold text-brand underline">términos y condiciones</Link>.</span></label>
+        <label className="flex items-start gap-2.5"><input type="checkbox" name="accept_privacy" required className="mt-1 size-4 accent-[#5b3df5]" />
+          <span>Autorizo el tratamiento de mis datos personales según la <Link href="/legal/privacidad" target="_blank" className="font-semibold text-brand underline">política de privacidad</Link> (Ley 1581 de 2012).</span></label>
+      </div>
       <Msg s={s} />
       <Submit pending={pending}>Crear mi cuenta</Submit>
     </form>

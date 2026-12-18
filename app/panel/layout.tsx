@@ -3,6 +3,7 @@ import Link from "next/link";
 const TABS = [
   { href: "/panel", label: "Resumen" },
   { href: "/panel/vendedor", label: "Mis subastas" },
+  { href: "/panel/verificacion", label: "Verificación" },
   { href: "/panel/notificaciones", label: "Notificaciones" },
   { href: "/panel/perfil", label: "Perfil" },
 ];
