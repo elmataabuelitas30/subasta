@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { getCategories, getUser, recommended, searchAuctions, tick } from "@/lib/queries";
-import { AuctionGrid, EmptyState } from "@/components/AuctionCard";
+import { getCategories, getUser, searchAuctions, tick } from "@/lib/queries";
+import { aiRecommended } from "@/lib/ai";
+import { AuctionCard, AuctionGrid, EmptyState } from "@/components/AuctionCard";
 import { CategoryIcon } from "@/components/CategoryIcon";
 
 function Section({ eyebrow, title, href, children }: { eyebrow?: string; title: string; href?: string; children: React.ReactNode }) {
@@ -33,7 +34,7 @@ export default async function Home() {
     getCategories(), getUser(),
     searchAuctions({ sort: "popular" }).then((r) => r.items.slice(0, 4)),
     searchAuctions({ sort: "ending" }).then((r) => r.items.slice(0, 4)),
-    recommended(4),
+    aiRecommended(4),
   ]);
   const names = Object.fromEntries(cats.map((c) => [c.slug, c.name.split(" (")[0]]));
   const none = !featured.length;
@@ -82,7 +83,14 @@ export default async function Home() {
         </section>
       )}
 
-      {user && recs.length > 0 && <Section eyebrow="Para ti" title="Recomendadas" href="/subastas?sort=popular"><AuctionGrid items={recs} cats={names} /></Section>}
+      {user && recs.items.length > 0 && (
+        <Section eyebrow={recs.personalized ? "Según tus intereses" : "Para ti"} title="Recomendado para ti" href="/asistente">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {recs.items.map(({ a, reason }) => <div key={a.id}><AuctionCard a={a} categoryName={names[a.category]} /><p className="mt-2 text-xs font-medium text-brand">{reason}</p></div>)}
+          </div>
+          {!recs.personalized && <p className="mt-4 text-sm text-muted">Son subastas populares. <Link href="/panel/privacidad" className="font-medium text-brand underline">Activa la personalización</Link> para ajustarlas a tus intereses; tú decides y puedes retirarla cuando quieras.</p>}
+        </Section>
+      )}
       {featured.length > 0 && <Section eyebrow="Destacadas" title="Subastas en curso" href="/subastas?sort=popular"><AuctionGrid items={featured} cats={names} /></Section>}
       {ending.length > 0 && <Section eyebrow="Cierran pronto" title="Últimas horas" href="/subastas?ends=24h"><AuctionGrid items={ending} cats={names} /></Section>}
 

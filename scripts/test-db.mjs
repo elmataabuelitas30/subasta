@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -210,6 +210,7 @@ await ok("aviso 'por terminar' a quienes siguen una subasta", async () => {
 console.log("\nSeguimiento, visitas y recomendaciones");
 await ok("record_view suma visitas y actualiza intereses", async () => {
   const id = (await root("select id from auctions where title='Pronto'")).rows[0].id;
+  await as(B, "select set_ai_personalization(true, 'borrador-1')"); // el aprendizaje de intereses exige el permiso
   await as(B, "select record_view($1)", [id]); await as(null, "select record_view($1)", [id]);
   eq((await root("select views from auctions where id=$1", [id])).rows[0].views, 2);
   eq((await as(B, "select weight from user_interests where category='otros'")).rows[0].weight >= 1, true);
@@ -899,6 +900,53 @@ await ok("public_profiles solo muestra a vendedores con publicación visible (no
   const all = (await root("select count(*)::int n from profiles")).rows[0].n;
   const pub = (await as(null, "select id from public_profiles")).rows;
   eq(pub.length < all, true);
+});
+
+console.log("\nIA personalizada · permiso, perfil, recomendaciones y alertas");
+await ok("sin permiso no se aprende nada de la actividad", async () => {
+  await as(B, "select set_ai_personalization(false, 'borrador-1')");
+  const id = await mk();
+  await as(B, "select place_bid($1, 110)", [id]);
+  eq((await root("select count(*)::int n from user_interests where user_id=$1", [B])).rows[0].n, 0);
+  eq((await as(B, "select my_ai_profile() p")).rows[0].p.enabled, false);
+});
+await ok("con permiso se aprende; el perfil es solo mío", async () => {
+  await as(B, "select set_ai_personalization(true, 'borrador-1')");
+  const id = await mk();
+  await as(B, "select place_bid($1, 110)", [id]);
+  await as(B, "select log_search('excavadora cat', 'otros')");
+  const p = (await as(B, "select my_ai_profile() p")).rows[0].p;
+  eq(p.enabled, true); eq(p.categories[0].slug, "otros"); eq(p.searches[0], "excavadora cat"); eq(Number(p.price_min) <= Number(p.price_max) && p.price_max != null, true);
+  eq((await as(C, "select my_ai_profile() p")).rows[0].p.enabled, false);
+  eq((await as(C, "select * from user_search_log")).rows.length, 0);
+  eq((await as(B, "select * from user_search_log")).rows.length, 1);
+});
+await ok("recomendaciones: motivo personalizado con permiso, genérico sin él, y sin reserva", async () => {
+  const rb = (await as(B, "select * from ai_recommendations(10)")).rows;
+  eq(rb.length > 0, true); eq(rb.some((r) => /Te interesa/.test(r.reason)), true);
+  const rc = (await as(C, "select * from ai_recommendations(10)")).rows;
+  eq(rc.some((r) => /Te interesa|Marca|búsquedas|rango/.test(r.reason)), false);
+  const ra = (await as(null, "select * from ai_recommendations(5)")).rows;
+  eq(ra.length > 0, true); eq(Object.keys(ra[0]).sort().join(), "auction_id,reason,score");
+});
+await ok("alertas: nueva subasta de una categoría seguida avisa a quien autorizó; respeta apagarlas", async () => {
+  const n0 = (await root("select count(*)::int n from notifications where user_id=$1 and type='ai_category'", [B])).rows[0].n;
+  await mk();
+  eq((await root("select count(*)::int n from notifications where user_id=$1 and type='ai_category'", [B])).rows[0].n, n0 + 1);
+  eq((await root("select count(*)::int n from notifications where user_id=$1 and type='ai_category'", [C])).rows[0].n, 0);
+  await as(B, "select set_ai_alerts(false)");
+  await mk();
+  eq((await root("select count(*)::int n from notifications where user_id=$1 and type='ai_category'", [B])).rows[0].n, n0 + 1);
+});
+await ok("retirar el permiso borra el perfil aprendido", async () => {
+  await as(B, "select set_ai_personalization(false, 'borrador-1')");
+  eq((await root("select count(*)::int n from user_interests where user_id=$1", [B])).rows[0].n, 0);
+  eq((await root("select count(*)::int n from user_search_log where user_id=$1", [B])).rows[0].n, 0);
+  eq((await as(B, "select my_ai_profile() p")).rows[0].p.enabled, false);
+});
+await ok("estadísticas de mis publicaciones: solo las mías", async () => {
+  eq((await as(A, "select * from my_listing_stats()")).rows.length > 0, true);
+  eq((await as(C, "select * from my_listing_stats()")).rows.length, 0);
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);

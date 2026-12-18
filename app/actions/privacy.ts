@@ -31,3 +31,25 @@ export async function resolveDataRequest(id: string, status: string, response: s
   revalidatePath("/admin/privacidad"); revalidatePath("/panel/privacidad");
   return { ok: "Respuesta registrada." };
 }
+
+export async function setAiPersonalization(granted: boolean): Promise<Res> {
+  const sb = await createClient();
+  const { error } = await sb.rpc("set_ai_personalization", { p_granted: granted, p_version: DATA_AUTH_VERSION });
+  if (error) return { error: clean(error.message) };
+  revalidatePath("/panel/privacidad"); revalidatePath("/");
+  return { ok: granted ? "Personalización activada." : "Personalización desactivada y perfil aprendido eliminado." };
+}
+export async function clearAiProfile(): Promise<Res> {
+  const sb = await createClient();
+  const { error } = await sb.rpc("clear_ai_profile");
+  if (error) return { error: clean(error.message) };
+  revalidatePath("/panel/privacidad");
+  return { ok: "Perfil de preferencias eliminado." };
+}
+export async function setAiAlerts(on: boolean): Promise<Res> {
+  const sb = await createClient();
+  const { error } = await sb.rpc("set_ai_alerts", { p_on: on });
+  if (error) return { error: clean(error.message) };
+  revalidatePath("/panel/privacidad");
+  return { ok: on ? "Alertas inteligentes activadas." : "Alertas inteligentes desactivadas." };
+}

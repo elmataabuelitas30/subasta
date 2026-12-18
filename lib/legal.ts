@@ -7,7 +7,7 @@ export const DATA_AUTH_VERSION = "borrador-1";
 
 export const CONSENT_LABEL: Record<string, string> = {
   terminos: "Términos y condiciones", privacidad: "Política de tratamiento de datos", autorizacion_datos: "Autorización de tratamiento de datos personales",
-  comunicaciones_comerciales: "Comunicaciones comerciales", publicidad: "Publicidad y ofertas",
+  comunicaciones_comerciales: "Comunicaciones comerciales", publicidad: "Publicidad y ofertas", personalizacion_ia: "Personalización con inteligencia artificial",
 };
 export const DATA_REQUEST_KIND: Record<string, string> = {
   consulta: "Consulta de mis datos", actualizacion: "Actualización", correccion: "Corrección / rectificación", supresion: "Supresión de datos", revocatoria: "Revocatoria de la autorización",

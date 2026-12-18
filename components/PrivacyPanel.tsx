@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createDataRequest, resolveDataRequest, setOptionalConsent } from "@/app/actions/privacy";
+import { clearAiProfile, createDataRequest, resolveDataRequest, setAiAlerts, setAiPersonalization, setOptionalConsent } from "@/app/actions/privacy";
 import { persistConsent } from "./CookieConsent";
 import { saveLocal, OPEN_EVENT } from "@/lib/consent";
 import { DATA_REQUEST_KIND } from "@/lib/legal";
@@ -76,6 +76,31 @@ export function ResolveForm({ id }: { id: string }) {
         <button className="btn-danger !min-h-9" disabled={pending} onClick={() => go("rejected")}>No procede</button>
         <Note m={m} />
       </div>
+    </div>
+  );
+}
+
+export function AiControls({ enabled, alerts }: { enabled: boolean; alerts: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [m, setM] = useState<Msg>({});
+  const run = (f: () => Promise<{ error?: string; ok?: string } | undefined>) => start(async () => { const r = await f(); setM({ e: r?.error, ok: r?.ok }); if (r?.ok) router.refresh(); });
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><p className="text-sm font-medium">Personalización con inteligencia artificial</p><p className="text-xs text-muted">{enabled ? "Activada" : "Desactivada"} · voluntaria; no es requisito para usar la plataforma</p></div>
+        <button className={enabled ? "btn-danger !min-h-9" : "btn-ghost !min-h-9"} disabled={pending} onClick={() => run(() => setAiPersonalization(!enabled))}>{enabled ? "Desactivar y borrar mi perfil" : "Activar personalización"}</button>
+      </div>
+      {enabled && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+          <p className="text-sm">Alertas inteligentes (nuevas subastas afines a mis intereses): <strong>{alerts ? "activas" : "apagadas"}</strong></p>
+          <div className="flex gap-2">
+            <button className="btn-ghost !min-h-9" disabled={pending} onClick={() => run(() => setAiAlerts(!alerts))}>{alerts ? "Apagar alertas" : "Activar alertas"}</button>
+            <button className="btn-ghost !min-h-9" disabled={pending} onClick={() => run(() => clearAiProfile())}>Borrar lo aprendido</button>
+          </div>
+        </div>
+      )}
+      <Note m={m} />
     </div>
   );
 }

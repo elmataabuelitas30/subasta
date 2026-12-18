@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCategories, searchAuctions, tick, PAGE_SIZE, type Filters } from "@/lib/queries";
 import { AuctionGrid, EmptyState } from "@/components/AuctionCard";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Explorar subastas" };
 
@@ -21,6 +22,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     page: Number(sp.page) || 1,
   };
   const [cats, first] = await Promise.all([getCategories(), searchAuctions(f)]);
+  // Con permiso del usuario (se valida en la base de datos) la búsqueda alimenta su perfil de intereses.
+  if (sp.q && sp.q.trim().length >= 2) { const sbl = await createClient(); await sbl.rpc("log_search", { p_q: sp.q.slice(0, 100), p_category: sp.category ?? "" }); }
   // Página fuera de rango (p. ej. ?page=999): se muestra la primera en vez de «0 resultados».
   const { items, total } = first.items.length === 0 && (f.page ?? 1) > 1 ? await searchAuctions({ ...f, page: 1 }) : first;
   const names = Object.fromEntries(cats.map((c) => [c.slug, c.name]));

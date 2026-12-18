@@ -3,8 +3,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import { CONSENT_LABEL, DATA_REQUEST_KIND, DATA_REQUEST_STATUS, DOC_TYPES } from "@/lib/legal";
-import { dateTime } from "@/lib/format";
-import { CookieControls, OptionalConsent, RequestForm } from "@/components/PrivacyPanel";
+import { dateTime, money } from "@/lib/format";
+import { AiControls, CookieControls, OptionalConsent, RequestForm } from "@/components/PrivacyPanel";
 
 export const metadata: Metadata = { title: "Privacidad y datos personales" };
 const ACTION: Record<string, string> = { accept_all: "Aceptó todas", reject_optional: "Rechazó opcionales", custom: "Selección personalizada", withdraw: "Retiró las opcionales" };
@@ -18,6 +18,9 @@ export default async function Page() {
     sb.from("data_requests").select("*").eq("user_id", me.userId).order("created_at", { ascending: false }),
     sb.from("companies").select("legal_name, nit").eq("owner_id", me.userId).maybeSingle(),
   ]);
+  const { data: aiProfile } = await sb.rpc("my_ai_profile");
+  const { data: prefs } = await sb.from("notification_prefs").select("ai_alerts").eq("user_id", me.userId).maybeSingle();
+  const ai = (aiProfile ?? { enabled: false }) as { enabled: boolean; categories?: { name: string; weight: number }[]; brands?: string[]; cities?: string[]; price_min?: number | null; price_max?: number | null; searches?: string[]; activity_30d?: number };
   const state = (kind: string) => (consents ?? []).find((c) => c.kind === kind)?.granted === true;
   const p = me.profile;
   const rows: [string, string][] = [
@@ -39,6 +42,22 @@ export default async function Page() {
         <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[10rem_1fr]">{rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>
         <p className="mt-4 text-xs text-muted">Para cambiar el documento o el NIT, radica una solicitud de corrección abajo (requiere validación).</p>
         <a href="/api/privacidad/export" className="btn-ghost mt-4">Descargar una copia de mis datos (JSON)</a>
+      </section>
+
+      <section className="card p-5">
+        <h2 className="font-semibold">Inteligencia artificial y personalización</h2>
+        <p className="mb-3 mt-1 text-sm text-muted">Si lo autorizas, aprendo de tus búsquedas, ofertas y subastas que sigues para recomendarte equipos y avisarte de nuevas subastas afines. Solo se usa tu propia actividad en esta plataforma; nunca se muestra a otros usuarios. Puedes desactivarlo y borrar lo aprendido cuando quieras.</p>
+        <AiControls enabled={ai.enabled} alerts={prefs?.ai_alerts ?? true} />
+        {ai.enabled && (
+          <dl className="mt-4 grid gap-x-6 gap-y-1.5 border-t border-line pt-4 text-sm sm:grid-cols-[12rem_1fr]">
+            <dt className="text-muted">Categorías de interés</dt><dd className="font-medium">{ai.categories?.length ? ai.categories.map((c) => c.name).join(", ") : "Aún sin datos"}</dd>
+            <dt className="text-muted">Marcas</dt><dd className="font-medium">{ai.brands?.length ? ai.brands.join(", ") : "Aún sin datos"}</dd>
+            <dt className="text-muted">Ciudades</dt><dd className="font-medium">{ai.cities?.length ? ai.cities.join(", ") : "Aún sin datos"}</dd>
+            <dt className="text-muted">Rango de precios</dt><dd className="font-medium">{ai.price_min != null ? `${money(ai.price_min)} – ${money(ai.price_max ?? 0)}` : "Aún sin datos"}</dd>
+            <dt className="text-muted">Búsquedas recientes</dt><dd className="font-medium">{ai.searches?.length ? ai.searches.join(" · ") : "Aún sin datos"}</dd>
+            <dt className="text-muted">Actividad (30 días)</dt><dd className="font-medium">{ai.activity_30d ?? 0} acciones</dd>
+          </dl>
+        )}
       </section>
 
       <section className="card p-5">

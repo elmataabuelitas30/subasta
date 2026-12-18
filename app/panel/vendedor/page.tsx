@@ -19,6 +19,8 @@ export default async function Page() {
   const { data: bids } = auctions.length
     ? await sb.from("bid_history").select("*").in("auction_id", auctions.map((a) => a.id)).order("amount", { ascending: false })
     : { data: [] as BidRow[] };
+  const { data: ls } = await sb.rpc("my_listing_stats");
+  const followers = new Map(((ls as { auction_id: string; followers: number }[]) ?? []).map((r) => [r.auction_id, Number(r.followers)]));
   const byAuction = new Map<string, BidRow[]>();
   for (const b of (bids as BidRow[]) ?? []) byAuction.set(b.auction_id, [...(byAuction.get(b.auction_id) ?? []), b]);
 
@@ -40,10 +42,11 @@ export default async function Page() {
                 <form action={cancelAuction.bind(null, a.id)}><button className="btn-ghost !min-h-10 text-hot" type="submit">Cancelar subasta</button></form>
               )}
             </div>
-            <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
+            <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-6">
               {[
                 ["Oferta actual", money(a.current_price)],
                 ["Visitas", String(a.views)],
+                ["Seguidores", String(followers.get(a.id) ?? 0)],
                 ["Participantes", String(participants)],
                 ["Pujas", String(a.bid_count)],
               ].map(([k, v]) => <div key={k}><dt className="text-muted">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>)}
