@@ -6,7 +6,7 @@ Toda la lógica crítica (pujas, cierre, permisos, anti-fraude) vive en **Postgr
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql` y `0004_supabase_fase1.sql`.
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_core.sql`, `0002_supabase.sql`, `0003_fase1_identidad.sql`, `0004_supabase_fase1.sql`, `0005_fase2_activos.sql` y `0006_supabase_fase2.sql`.
    (`0002` crea los buckets de fotos, activa Realtime y programa el cierre con `pg_cron`; `0004` crea el bucket privado de documentos de verificación.)
 3. En **Authentication → URL Configuration** pon `http://localhost:3000` como Site URL y añade
    `http://localhost:3000/auth/callback` a Redirect URLs. Deja activada la confirmación de correo.
@@ -45,5 +45,6 @@ publicaciones/hora, edición bloqueada con pujas, historial anonimizado, reporte
 
 ## Estado por fases
 - **Fase 1 (hecha):** registro persona natural/jurídica, consentimientos (Ley 1581), roles, verificación de identidad con documentos privados, datos de empresa editables, auditoría inmutable con cadena de hashes.
-- Fases 2–9 (activos e inspecciones, motor de subastas ampliado, garantías/comisiones, compromisos y firma, blockchain, pagos, disputas, despliegue): pendientes.
+- **Fase 2 (hecha):** categorías industriales con ficha técnica por categoría, activos con documentos de propiedad privados, revisión por el administrador, inspecciones (solicitud, asignación a un inspector, lista de verificación, informe PDF con hash SHA-256 en la auditoría). Solo se subastan activos aprobados (ajuste `require_asset_for_auction`). Rol `inspector`: asígnalo en Admin → Usuarios y roles.
+- Fases 3–9 (motor de subastas ampliado, garantías/comisiones, compromisos y firma, blockchain, pagos, disputas, despliegue): pendientes.
 - Los textos legales son **borradores** y requieren revisión de un abogado colombiano.
