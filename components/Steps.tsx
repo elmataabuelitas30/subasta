@@ -43,8 +43,8 @@ export function StepNav({ step, last, onBack, onNext, pending, submitLabel }: {
     <div className="flex items-center justify-between gap-3 border-t border-line pt-6">
       {step > 0 ? <button type="button" className="btn-ghost" onClick={onBack}>Atrás</button> : <span />}
       {step < last
-        ? <button type="button" className="btn-primary" onClick={onNext}>Continuar</button>
-        : <button type="submit" className="btn-accent" disabled={pending}>{pending ? "Guardando…" : submitLabel}</button>}
+        ? <button key="next" type="button" className="btn-primary" onClick={onNext}>Continuar</button>
+        : <button key="submit" type="submit" className="btn-accent" disabled={pending}>{pending ? "Guardando…" : submitLabel}</button>}
     </div>
   );
 }
