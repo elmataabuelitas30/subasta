@@ -1,4 +1,4 @@
-# BIDORA · Subastas online
+# Ingeserve S.A.S · Subastas online
 
 Next.js 16 + React 19 + Tailwind 4 + Supabase (Postgres, Auth, Storage, Realtime).
 Toda la lógica crítica (pujas, cierre, permisos, anti-fraude) vive en **Postgres** (`supabase/migrations`), no en el navegador.

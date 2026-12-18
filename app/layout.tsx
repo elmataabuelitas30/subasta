@@ -8,7 +8,7 @@ import { SetupNotice } from "@/components/SetupNotice";
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "BIDORA · Subastas online", template: "%s · BIDORA" },
+  title: { default: "Ingeserve S.A.S · Subastas online", template: "%s · Ingeserve S.A.S" },
   description: "Compra, vende y puja en subastas online de tecnología, vehículos, coleccionables, maquinaria y más.",
 };
 

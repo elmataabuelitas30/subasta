@@ -1,4 +1,4 @@
--- BIDORA · esquema principal (portable: corre en Supabase o en cualquier Postgres con schema "auth").
+-- Ingeserve S.A.S · esquema principal (portable: corre en Supabase o en cualquier Postgres con schema "auth").
 -- Toda la lógica crítica (pujas, cierre, permisos) vive aquí, no en el frontend.
 
 -- ───────────────────────── Tablas ─────────────────────────

@@ -11,7 +11,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 export async function sendEmail(to: string, subject: string, text: string, link?: string) {
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
-  const html = `<div style="font-family:system-ui,sans-serif;max-width:480px"><h2 style="color:#5b3df5">BIDORA</h2><p>${esc(text)}</p>${
+  const html = `<div style="font-family:system-ui,sans-serif;max-width:480px"><h2 style="color:#5b3df5">Ingeserve S.A.S</h2><p>${esc(text)}</p>${
     link ? `<p><a href="${site}${link}" style="background:#5b3df5;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Ver subasta</a></p>` : ""}</div>`;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",

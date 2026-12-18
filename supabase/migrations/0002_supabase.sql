@@ -1,4 +1,4 @@
--- BIDORA · piezas específicas de Supabase: Storage, Realtime y cierre programado.
+-- Ingeserve S.A.S · piezas específicas de Supabase: Storage, Realtime y cierre programado.
 
 -- Buckets públicos de lectura (las fotos de subastas y avatares se muestran sin sesión).
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
@@ -21,4 +21,4 @@ alter publication supabase_realtime add table public.notifications;
 
 -- Cierre automático cada minuto (activa pg_cron en Database > Extensions).
 create extension if not exists pg_cron;
-select cron.schedule('bidora-tick', '* * * * *', $$select public.tick_auctions()$$);
+select cron.schedule('ingeserve-tick', '* * * * *', $$select public.tick_auctions()$$);

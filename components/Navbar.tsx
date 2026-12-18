@@ -22,7 +22,7 @@ export async function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur">
       <div className="container-x flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
-        <Link href="/" className="text-xl font-extrabold tracking-tight text-brand">BIDORA</Link>
+        <Link href="/" className="text-xl font-extrabold tracking-tight text-brand">Ingeserve<span className="ml-1 text-xs font-bold text-muted">S.A.S</span></Link>
         <form action="/subastas" className="order-3 flex w-full min-w-0 flex-1 sm:order-none sm:w-auto" role="search">
           <label htmlFor="nav-q" className="sr-only">Buscar subastas</label>
           <input id="nav-q" name="q" type="search" placeholder="Busca celulares, motos, relojes…" className="field rounded-r-none" />
