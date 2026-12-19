@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { getCategories, getUser, searchAuctions, tick } from "@/lib/queries";
+import { getCategories, getCategoryCounts, getUser, searchAuctions, tick } from "@/lib/queries";
 import { aiRecommended } from "@/lib/ai";
 import { AuctionCard, AuctionGrid, EmptyState } from "@/components/AuctionCard";
 import { CategoryIcon } from "@/components/CategoryIcon";
@@ -30,8 +30,8 @@ const STEPS = [
 
 export default async function Home() {
   await tick();
-  const [cats, user, featured, ending, recs] = await Promise.all([
-    getCategories(), getUser(),
+  const [cats, counts, user, featured, ending, recs] = await Promise.all([
+    getCategories(), getCategoryCounts(), getUser(),
     searchAuctions({ sort: "popular" }).then((r) => r.items.slice(0, 4)),
     searchAuctions({ sort: "ending" }).then((r) => r.items.slice(0, 4)),
     aiRecommended(4),
@@ -66,14 +66,20 @@ export default async function Home() {
 
       <section className="container-x mt-14" aria-label="Categorías">
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          {cats.map((c) => (
-            <li key={c.slug}>
-              <Link href={`/subastas?category=${c.slug}`} className="flex h-full flex-col items-center gap-3 rounded-xl border border-line bg-paper px-3 py-5 text-center text-sm font-medium transition hover:border-ink/25 hover:shadow-[0_8px_24px_rgba(15,23,42,.06)]">
-                <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface text-ink"><CategoryIcon slug={c.slug} /></span>
-                <span className="leading-snug">{names[c.slug]}</span>
-              </Link>
-            </li>
-          ))}
+          {cats.map((c, i) => {
+            const n = counts[c.slug] ?? 0;
+            return (
+              <li key={c.slug} className="rise" style={{ animationDelay: `${i * 50}ms` }}>
+                <Link href={`/subastas?category=${c.slug}`} aria-label={`${names[c.slug]}: ${n} ${n === 1 ? "subasta activa" : "subastas activas"}`}
+                  className="group relative flex h-full flex-col items-center gap-3 overflow-hidden rounded-xl border border-line bg-paper px-3 py-5 text-center text-sm font-medium transition duration-200 hover:-translate-y-1 hover:border-brand hover:shadow-[0_12px_28px_rgba(36,71,214,.16)] focus-visible:-translate-y-1 focus-visible:border-brand active:translate-y-0 active:scale-[.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface text-ink transition duration-200 group-hover:scale-110 group-hover:-rotate-6 group-hover:bg-brand group-hover:text-white motion-reduce:group-hover:transform-none"><CategoryIcon slug={c.slug} /></span>
+                  <span className="leading-snug">{names[c.slug]}</span>
+                  <span className={`text-xs font-normal ${n ? "text-brand" : "text-muted"}`}>{n ? `${n} ${n === 1 ? "activa" : "activas"}` : "Ver categoría"}</span>
+                  <span aria-hidden className="absolute right-3 top-3 translate-x-1 text-brand opacity-0 transition duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">→</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </section>
 

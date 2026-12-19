@@ -32,6 +32,15 @@ export async function getCategories(): Promise<Category[]> {
   return (data as Category[]) ?? [];
 }
 
+/** Cuántas subastas activas hay por categoría (datos reales; las categorías sin subastas dan 0). */
+export async function getCategoryCounts(): Promise<Record<string, number>> {
+  const sb = await createClient();
+  const { data } = await sb.from("auctions").select("category").eq("status", "active").gt("ends_at", new Date().toISOString()).limit(1000);
+  const out: Record<string, number> = {};
+  for (const r of (data as { category: string }[]) ?? []) out[r.category] = (out[r.category] ?? 0) + 1;
+  return out;
+}
+
 export async function getPlaces(): Promise<Place[]> {
   const sb = await createClient();
   const { data } = await sb.from("co_places").select("*").order("department").order("city");
