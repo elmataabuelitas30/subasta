@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql", "0024_aviso_revision_roles.sql", "0025_registro_accesos.sql", "0026_fase1_legal.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql", "0024_aviso_revision_roles.sql", "0025_registro_accesos.sql", "0026_fase1_legal.sql", "0027_centro_documental.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
   // Solo para las pruebas: los usuarios creados sin pasar por el registro declaran mayoría de edad (salvo los llamados «SinEdad…»).
   await db.exec(`create function public.zz_test_auto_adult() returns trigger language plpgsql as $$
@@ -1176,6 +1176,74 @@ await ok("el registro con la declaración la guarda como autorización", async (
   const U = "00000000-0000-0000-0000-0000000000ea";
   await root(`insert into auth.users (id,email,raw_user_meta_data) values ('${U}','adulto@x.co','{"full_name":"Adulto Dos","adult_declaration":true,"adult_version":"borrador-1","consent_ip":"9.9.9.9"}')`);
   eq((await root("select has_adult_declaration($1) h", [U])).rows[0].h, true);
+});
+
+
+// ───────────────────────── Fase 2 legal (0027): centro documental ─────────────────────────
+console.log("\nCentro documental");
+const LBODY = JSON.stringify([{ t: "heading", text: "1. Objeto" }, { t: "p", text: "Texto de prueba." }, { t: "bullets", items: ["a", "b"] }]);
+let LDOC, LV1, LV2;
+await rejects("un usuario normal no crea documentos legales", () => as(A, "select legal_create_document('terminos','Términos','terminos','all',true)"), "administrador general");
+await ok("el administrador general crea el documento y un borrador", async () => {
+  await root(`insert into user_roles (user_id, role) values ('${ADM}', 'admin_general') on conflict do nothing`);
+  LDOC = (await as(ADM, "select legal_create_document('terminos-prueba','Términos de prueba','terminos','all',true) id")).rows[0].id;
+  LV1 = (await as(ADM, "select legal_save_draft($1,'Términos de prueba','borrador-1',$2::jsonb,null,null) id", [LDOC, LBODY])).rows[0].id;
+  eq((await root("select status, version from legal_document_versions where id=$1", [LV1])).rows[0].status, "draft");
+});
+await ok("un borrador no es visible para el público ni para usuarios", async () => {
+  eq((await as(null, "select id from legal_document_versions where id=$1", [LV1])).rows.length, 0);
+  eq((await as(A, "select id from legal_document_versions where id=$1", [LV1])).rows.length, 0);
+  eq((await as(ADM, "select id from legal_document_versions where id=$1", [LV1])).rows.length, 1);
+});
+await rejects("contenido con bloques desconocidos se rechaza", () => as(ADM, `select legal_save_draft($1,'T','b','[{"t":"script","text":"x"}]'::jsonb,null,null)`, [LDOC]), "no es válido");
+await rejects("no se acepta un documento que no está publicado", () => as(B, "select accept_legal_document($1,'1.1.1.1','ua')", [LV1]), "no está vigente");
+await ok("al publicar se calcula la huella SHA-256 y la versión queda vigente", async () => {
+  await as(ADM, "select legal_publish($1)", [LV1]);
+  const r = (await root("select v.status, v.body_sha256, d.current_version_id from legal_document_versions v join legal_documents d on d.id=v.document_id where v.id=$1", [LV1])).rows[0];
+  eq(r.status, "published"); eq(r.current_version_id, LV1);
+  if (!/^[0-9a-f]{64}$/.test(r.body_sha256)) throw new Error("huella inválida");
+  eq((await as(null, "select legal_verify_version($1) ok", [LV1])).rows[0].ok, true);
+  eq((await as(null, "select id from legal_document_versions where id=$1", [LV1])).rows.length, 1);
+});
+await rejects("una versión publicada no se puede modificar ni desde la base", () => root("update legal_document_versions set body='[]'::jsonb where id=$1", [LV1]), "no se puede modificar");
+await rejects("tampoco se puede borrar", () => root("delete from legal_document_versions where id=$1", [LV1]), "no se puede borrar");
+await rejects("un usuario no escribe directamente en las tablas legales", () => as(A, "insert into legal_documents (slug,title) values ('hack','Hack')"));
+await ok("el usuario acepta con evidencia (versión, huella, IP, navegador, método clic) y se asocia a una operación", async () => {
+  const id = (await as(B, "select accept_legal_document($1,'8.8.8.8','Mozilla','auction',$2) id", [LV1, LA])).rows[0].id;
+  const r = (await root("select method, ip, user_agent, related_entity, body_sha256 from legal_acceptances where id=$1", [id])).rows[0];
+  eq(r.method, "click"); eq(r.ip, "8.8.8.8"); eq(r.related_entity, "auction");
+  eq(r.body_sha256, (await root("select body_sha256 s from legal_document_versions where id=$1", [LV1])).rows[0].s);
+});
+await ok("aceptar dos veces lo mismo no duplica el registro", async () => {
+  const id2 = (await as(B, "select accept_legal_document($1,'8.8.8.8','Mozilla','auction',$2) id", [LV1, LA])).rows[0].id;
+  eq(id2, null);
+  eq((await root("select count(*)::int n from legal_acceptances where user_id=$1 and version_id=$2", [B, LV1])).rows[0].n, 1);
+});
+await rejects("las aceptaciones son inmutables", () => root("update legal_acceptances set ip='1.1.1.1'"), "inmutables");
+await ok("cada usuario ve solo sus aceptaciones; el administrador ve todas", async () => {
+  eq((await as(C, "select id from legal_acceptances")).rows.length, 0);
+  eq((await as(B, "select id from legal_acceptances")).rows.length, 1);
+  eq((await as(ADM, "select id from legal_acceptances")).rows.length, 1);
+});
+await ok("una versión nueva retira la anterior; la aceptación anterior conserva su versión exacta", async () => {
+  LV2 = (await as(ADM, "select legal_save_draft($1,'Términos de prueba','borrador-2',$2::jsonb,'Dra. Prueba','2026-12-01') id", [LDOC, LBODY.replace("Texto de prueba.", "Texto corregido.")])).rows[0].id;
+  eq((await root("select version from legal_document_versions where id=$1", [LV2])).rows[0].version, 2);
+  await as(ADM, "select legal_publish($1)", [LV2]);
+  eq((await root("select status from legal_document_versions where id=$1", [LV1])).rows[0].status, "retired");
+  eq((await root("select current_version_id from legal_documents where id=$1", [LDOC])).rows[0].current_version_id, LV2);
+  eq((await root("select version_id from legal_acceptances where user_id=$1", [B])).rows[0].version_id, LV1);
+  eq((await as(null, "select legal_verify_version($1) ok", [LV1])).rows[0].ok, true);
+});
+await rejects("no se acepta una versión retirada", () => as(C, "select accept_legal_document($1,'1.1.1.1','ua')", [LV1]), "no está vigente");
+await ok("la manipulación del contenido publicado se detecta en la verificación de integridad", async () => {
+  await root("alter table legal_document_versions disable trigger legal_versions_guard_t");
+  await root("update legal_document_versions set body='[{\"t\":\"p\",\"text\":\"alterado\"}]'::jsonb where id=$1", [LV2]);
+  eq((await as(null, "select legal_verify_version($1) ok", [LV2])).rows[0].ok, false);
+  await rejects("no se acepta contenido alterado", () => as(C, "select accept_legal_document($1,'1.1.1.1','ua')", [LV2]), "integridad");
+  await root("alter table legal_document_versions enable trigger legal_versions_guard_t");
+});
+await ok("la publicación y la aceptación quedan en la auditoría", async () => {
+  eq((await root("select count(*)::int n from audit_logs where action in ('legal.version_published','legal.accepted')")).rows[0].n >= 3, true);
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);

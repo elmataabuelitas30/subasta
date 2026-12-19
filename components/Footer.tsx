@@ -22,6 +22,7 @@ export async function Footer() {
           <Link href="/panel" className="hover:text-brand">Mi panel</Link>
         </nav>
         <nav className="grid content-start gap-1.5" aria-label="Legal">
+          <Link href="/legal" className="font-semibold hover:text-brand">Centro documental</Link>
           <Link href="/legal/condiciones" className="hover:text-brand">Condiciones de venta y pago</Link>
           <Link href="/legal/privacidad" className="hover:text-brand">Política de datos personales</Link>
           <Link href="/legal/cookies" className="hover:text-brand">Política de cookies</Link>
