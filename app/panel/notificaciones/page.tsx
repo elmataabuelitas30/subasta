@@ -23,7 +23,7 @@ export default async function Page() {
         <ul className="card divide-y divide-line">
           {items.map((n) => (
             <li key={n.id} className={n.read ? "" : "bg-brand-soft/50"}>
-              <Link href={n.auction_id ? `/subasta/${n.auction_id}` : "/panel"} className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 hover:bg-surface">
+              <Link href={n.auction_id ? `/subasta/${n.auction_id}` : n.type === "asset_review_pending" ? "/admin/activos" : "/panel"} className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 hover:bg-surface">
                 <span><strong>{n.title}</strong><span className="block text-sm text-muted">{n.body}</span></span>
                 <span className="text-xs text-muted">{dateTime(n.created_at)}</span>
               </Link>
