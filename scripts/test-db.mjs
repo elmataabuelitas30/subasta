@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql", "0024_aviso_revision_roles.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -1092,6 +1092,16 @@ await ok("al enviar un activo a revisión, el administrador recibe un aviso (y e
   eq(r.rows.length, 1);
   eq(r.rows[0].title, "Hay un activo por revisar");
   eq((await as(OW, "select 1 from notifications where type='asset_review_pending'")).rows.length, 0);
+});
+await ok("también avisa a quien es administrador solo por la tabla de roles", async () => {
+  const RA = E;
+  await root(`insert into user_roles (user_id, role) values ('${RA}', 'admin_comercial') on conflict do nothing`);
+  const OW = A;
+  const id = (await as(OW, newAsset, [OW])).rows[0].id;
+  await as(OW, "insert into asset_documents (asset_id,kind,storage_path,file_name) values ($1,'propiedad',$2,'t.pdf')", [id, `${OW}/${id}/t.pdf`]);
+  await as(OW, "update assets set serial_number='AVISO-2' where id=$1", [id]);
+  await as(OW, "update assets set status='submitted' where id=$1", [id]);
+  eq((await root("select 1 from notifications where user_id=$1 and type='asset_review_pending' and body like '%'||(select title from assets where id=$2)||'%'", [RA, id])).rows.length, 1);
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);
