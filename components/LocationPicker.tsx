@@ -1,7 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { GoogleMap } from "./GoogleMap";
-import { MAPS_KEY } from "@/lib/maps";
+import { OsmMap } from "./OsmMap";
 import type { Accuracy, Place } from "@/lib/types";
 
 export type LocationValue = { placeId: number | null; lat: number | null; lng: number | null; privacy: Accuracy; detail: string };
@@ -80,13 +79,11 @@ export function LocationPicker({ places, initial, idPrefix = "loc" }: { places: 
       <div className="grid gap-3">
         <p className="label">{needsPoint ? "Punto del equipo en el mapa" : "Punto del equipo (opcional, privado)"}</p>
         {!needsPoint && <p className="-mt-2 text-xs text-muted">Solo lo ven tú, el administrador y el inspector asignado; sirve para coordinar la inspección.</p>}
-        {MAPS_KEY && place ? (
-          <GoogleMap label="Mapa para marcar la ubicación del equipo" className="h-72" center={{ lat: place.lat, lng: place.lng }} zoom={12}
+        {place ? (
+          <OsmMap label="Mapa para marcar la ubicación del equipo" className="h-72" center={{ lat: place.lat, lng: place.lng }} zoom={12}
             points={validPoint ? [{ id: "p", lat: nLat!, lng: nLng!, accuracy: "exact" }] : []} fit={false} onPick={pick} />
         ) : (
-          <p className="rounded-lg bg-surface px-3 py-2 text-sm text-muted">
-            {!place ? "Elige primero la ciudad para marcar el punto." : "El mapa para marcar el punto se activa al configurar la clave de Google Maps. Mientras tanto escribe las coordenadas o usa tu ubicación actual."}
-          </p>
+          <p className="rounded-lg bg-surface px-3 py-2 text-sm text-muted">Elige primero la ciudad para marcar el punto.</p>
         )}
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <div><label className="label" htmlFor={`${idPrefix}-lat`}>Latitud</label>

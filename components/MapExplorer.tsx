@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { GoogleMap } from "./GoogleMap";
+import { OsmMap } from "./OsmMap";
 import { Countdown } from "./Countdown";
 import { money } from "@/lib/format";
 import { ACCURACY_LABEL, directionsUrl } from "@/lib/maps";
@@ -109,7 +109,7 @@ export function MapExplorer({ places, categories, initialCenter, initialRadius }
 
       <div className="grid min-w-0 gap-4">
         <div className="relative">
-          <GoogleMap label="Mapa de maquinaria publicada" className="h-[55vh] min-h-72 lg:h-[62vh]"
+          <OsmMap label="Mapa de maquinaria publicada" className="h-[55vh] min-h-72 lg:h-[62vh]"
             points={rows.map((r) => ({ id: r.id, lat: r.lat, lng: r.lng, accuracy: r.accuracy, label: r.title }))}
             selectedId={selected} onSelect={setSelected} center={center ?? undefined} radiusKm={center ? radius : null} zoom={6} fit={!center} />
           {sel && (

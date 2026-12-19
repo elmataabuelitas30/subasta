@@ -1,4 +1,4 @@
-import { GoogleMap } from "./GoogleMap";
+import { OsmMap } from "./OsmMap";
 import { ACCURACY_LABEL, directionsUrl } from "@/lib/maps";
 import type { PublicGeo } from "@/lib/types";
 
@@ -8,7 +8,7 @@ export function LocationSection({ geo, title }: { geo: PublicGeo; title: string 
     <section aria-labelledby="ubicacion">
       <h2 id="ubicacion" className="text-lg font-bold">Ubicación</h2>
       <div className="card mt-2 grid gap-4 p-4">
-        <GoogleMap label={`Mapa de ${title}`} className="h-72 sm:h-80" points={[{ id: "a", lat: geo.lat, lng: geo.lng, accuracy: geo.accuracy, label: title }]} />
+        <OsmMap label={`Mapa de ${title}`} className="h-72 sm:h-80" points={[{ id: "a", lat: geo.lat, lng: geo.lng, accuracy: geo.accuracy, label: title }]} />
         <div className="grid gap-1 text-sm">
           <p><strong>{geo.city}</strong>{geo.department ? `, ${geo.department}` : ""}</p>
           {geo.address && <p className="text-muted">{geo.address}</p>}

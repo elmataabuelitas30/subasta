@@ -1,13 +1,6 @@
-/** Clave pública de Google Maps (se restringe por dominio en Google Cloud; no es un secreto). */
-export const MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "";
-
 /** Abre Google Maps con la ruta hacia el punto (URL oficial de Maps URLs; no requiere clave). */
 export const directionsUrl = (lat: number, lng: number) =>
   `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}`;
-
-/** Vista de Google Maps incrustada sin clave (solo para mostrar un punto cuando aún no hay clave de la API). */
-export const embedUrl = (lat: number, lng: number, zoom: number) =>
-  `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}&z=${zoom}&hl=es&output=embed`;
 
 export const ACCURACY_LABEL = {
   exact: "Ubicación exacta",
