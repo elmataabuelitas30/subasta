@@ -23,6 +23,8 @@ function authError(msg: string) {
   if (m.includes("not confirmed")) return "Aún no verificas tu correo. Revisa tu bandeja y abre el enlace de confirmación.";
   if (m.includes("already registered") || m.includes("already been registered")) return "Ya existe una cuenta con ese correo.";
   if (m.includes("rate limit") || m.includes("too many")) return "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.";
+  if (m.includes("same password") || m.includes("different from the old")) return "La nueva contraseña debe ser distinta de la anterior.";
+  if (m.includes("weak") || m.includes("pwned") || m.includes("easy to guess")) return "Esa contraseña es muy común o insegura. Elige otra.";
   if (m.includes("password")) return "La contraseña no cumple los requisitos (mínimo 8 caracteres).";
   return "No pudimos completar la acción. Inténtalo de nuevo.";
 }
@@ -107,7 +109,12 @@ export async function forgotPassword(_: FormState, f: FormData): Promise<FormSta
   const email = str(f, "email").toLowerCase();
   if (!EMAIL.test(email)) return { error: "Escribe un correo válido." };
   const sb = await createClient();
-  await sb.auth.resetPasswordForEmail(email, { redirectTo: `${await siteUrl()}/auth/callback?next=/restablecer` });
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${await siteUrl()}/auth/callback?next=/restablecer` });
+  if (error) {
+    const m = `${error.message} ${error.code ?? ""}`.toLowerCase();
+    if (m.includes("rate") || error.status === 429) return { error: "Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo." };
+    return { error: "No pudimos enviar el correo en este momento. Inténtalo más tarde o escribe a soporte." };
+  }
   // Misma respuesta exista o no la cuenta (no revelamos qué correos están registrados).
   return { ok: "Si el correo existe, te enviamos un enlace para crear una nueva contraseña." };
 }
@@ -121,5 +128,6 @@ export async function resetPassword(_: FormState, f: FormData): Promise<FormStat
   if (!data.user) return { error: "El enlace expiró. Solicita uno nuevo desde “Olvidé mi contraseña”." };
   const { error } = await sb.auth.updateUser({ password });
   if (error) return { error: authError(error.message) };
-  redirect("/panel");
+  await sb.auth.signOut(); // la sesión de recuperación se cierra: entra con la contraseña nueva
+  redirect("/login?ok=clave");
 }
