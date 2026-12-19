@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchBox } from "@/components/SearchBox";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getCategories, getCategoryCounts, getUser, searchAuctions, tick } from "@/lib/queries";
@@ -43,7 +44,7 @@ export default async function Home() {
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-line bg-surface">
+      <section className="relative z-20 border-b border-line bg-surface">
         {hasHero && <img src="/hero.jpg" alt="Maquinaria industrial" className="absolute inset-0 h-full w-full object-cover" />}
         {hasHero && <div className="absolute inset-0 bg-gradient-to-r from-paper via-paper/85 to-paper/10" aria-hidden />}
         <div className="container-x relative py-20 sm:py-28">
@@ -52,8 +53,7 @@ export default async function Home() {
             <h1 className="text-4xl font-semibold leading-[1.08] sm:text-6xl">Maquinaria y equipos, con respaldo verificado.</h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">Compra y vende excavadoras, camiones, generadores y equipos industriales en subastas transparentes, con documentos revisados y registro auditable.</p>
             <form action="/subastas" role="search" className="mt-9 flex max-w-xl gap-2">
-              <label htmlFor="hero-q" className="sr-only">Buscar subastas</label>
-              <input id="hero-q" name="q" type="search" placeholder="¿Qué equipo necesitas?" className="field !min-h-12 !rounded-xl text-base" />
+              <SearchBox id="hero-q" className="flex-1" placeholder="¿Qué equipo necesitas?" inputClassName="field !min-h-12 !rounded-xl text-base" />
               <button className="btn-primary !min-h-12 !rounded-xl px-6" type="submit">Buscar</button>
             </form>
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">

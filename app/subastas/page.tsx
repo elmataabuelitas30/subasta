@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SearchBox } from "@/components/SearchBox";
 import { getCategories, searchAuctions, tick, PAGE_SIZE, type Filters } from "@/lib/queries";
 import { AuctionGrid, EmptyState } from "@/components/AuctionCard";
 import { createClient } from "@/lib/supabase/server";
@@ -40,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     <div className="container-x grid gap-8 py-8 lg:grid-cols-[260px_1fr]">
       <form className="card h-fit grid gap-4 p-5" aria-label="Filtros">
         <h2 className="font-bold">Filtros</h2>
-        <div><label className="label" htmlFor="q">Buscar</label><input id="q" name="q" defaultValue={sp.q} className="field" /></div>
+        <div><label className="label" htmlFor="q">Buscar</label><SearchBox id="q" label="Buscar" defaultValue={sp.q ?? ""} placeholder="Ej. excavadora" /></div>
         <div><label className="label" htmlFor="category">Categoría</label>
           <select id="category" name="category" defaultValue={sp.category ?? ""} className="field">
             <option value="">Todas</option>{cats.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
