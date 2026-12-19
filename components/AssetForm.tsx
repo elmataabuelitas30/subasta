@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveAsset, submitAsset, deleteAsset, deleteAssetDocument } from "@/app/actions/assets";
-import { ImageUploader } from "./ImageUploader";
+import { PhotoSlots } from "./PhotoSlots";
 import { ConfirmButton } from "./ConfirmButton";
 import { DraftBanner, StepHeader, StepNav, useSteps } from "./Steps";
 import { useFormDraft } from "@/lib/useFormDraft";
@@ -91,7 +91,7 @@ export function AssetForm({ userId, categories, asset, places }: { userId: strin
 
       <section data-step="2" hidden={step !== 2} className="grid gap-3">
         <h2 className="text-lg font-semibold">Fotografías</h2>
-        <ImageUploader userId={userId} bucket="auction-images" urls={images} onChange={setImages} />
+        <PhotoSlots userId={userId} category={cat} urls={images} onChange={setImages} />
       </section>
       <StepNav step={step} last={last} onBack={back} onNext={next} pending={pending} submitLabel={asset ? "Guardar cambios" : "Crear activo"} />
     </form>
