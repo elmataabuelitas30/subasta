@@ -12,8 +12,8 @@ export function SidebarShell({ title, subtitle, groups, action, children }: {
   const active = (i: NavItem) => (i.exact || i.href === "/panel" || i.href === "/admin" ? path === i.href : path === i.href || path.startsWith(i.href + "/"));
   return (
     <div className="container-x py-8 lg:py-10">
-      <div className="grid gap-8 lg:grid-cols-[14rem_1fr] lg:gap-12">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-12">
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <div className="mb-4 hidden lg:block">
             <p className="text-sm font-semibold">{title}</p>
             {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
