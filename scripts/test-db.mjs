@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -1078,6 +1078,20 @@ await ok("cambiar la ciudad actualiza la ciudad de las subastas vigentes", async
   await as(A, "select set_asset_location($1,$2,null,null,'city',null)", [EX.a, MED]);
   eq((await root("select location_city c from auctions where id=$1", [EX.u])).rows[0].c, "Medellín");
   eq((await as(null, "select * from auction_geo($1)", [EX.u])).rows[0].department, "Antioquia");
+});
+
+console.log("\nAviso a administradores");
+await ok("al enviar un activo a revisión, el administrador recibe un aviso (y el dueño no, si no es admin)", async () => {
+  const OW = A;
+  const id = (await as(OW, newAsset, [OW])).rows[0].id;
+  await as(OW, "insert into asset_documents (asset_id,kind,storage_path,file_name) values ($1,'propiedad',$2,'t.pdf')", [id, `${OW}/${id}/t.pdf`]);
+  await as(OW, "update assets set serial_number='AVISO-1' where id=$1", [id]);
+  await root("delete from notifications where type='asset_review_pending'");
+  await as(OW, "update assets set status='submitted' where id=$1", [id]);
+  const r = await as(ADM, "select title, body from notifications where user_id=$1 and type='asset_review_pending' order by created_at desc limit 1", [ADM]);
+  eq(r.rows.length, 1);
+  eq(r.rows[0].title, "Hay un activo por revisar");
+  eq((await as(OW, "select 1 from notifications where type='asset_review_pending'")).rows.length, 0);
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);
