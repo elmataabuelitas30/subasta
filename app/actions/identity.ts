@@ -50,11 +50,13 @@ export async function adminRevokeRole(userId: string, role: string) {
 
 export async function updateCompanySettings(_: unknown, f: FormData): Promise<Result> {
   const sb = await createClient();
-  const keys = ["legal_name", "nit", "address", "city", "email", "phone", "legal_representative",
+  const keys = ["legal_name", "nit", "address", "city", "email", "phone", "legal_representative", "website", "data_email", "judicial_address",
     "bank_entity", "bank_account_type", "bank_account_number", "bank_holder", "bank_holder_nit"];
   const patch: Record<string, string | null> = {};
   for (const k of keys) patch[k] = String(f.get(k) ?? "").trim() || null;
   if (patch.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email)) return { error: "El correo corporativo no es válido." };
+  if (patch.data_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.data_email)) return { error: "El correo para protección de datos no es válido." };
+  if (patch.website && !/^https?:\/\/[^\s]+$/.test(patch.website)) return { error: "El sitio web debe empezar por https://" };
   const { data, error } = await sb.from("platform_settings").update(patch).eq("id", 1).select("id");
   if (error || !data?.length) return { error: "No tienes permiso para editar los datos de la empresa." };
   revalidatePath("/", "layout");

@@ -57,3 +57,23 @@ export const SELLER_STATUS: Record<string, string> = {
   pending: "Pendiente de revisión", needs_info: "Falta información", approved: "Vendedor autorizado",
   rejected: "Rechazada", suspended: "Publicación suspendida", revoked: "Rol revocado",
 };
+
+// ── Capacidad para contratar ──
+export const ADULT_VERSION = "borrador-1";
+export const ADULT_TEXT = "Declaro que soy mayor de edad y tengo capacidad legal para contratar. Si actúo en nombre de una empresa o de otra persona, declaro que tengo facultades para representarla.";
+
+// ── Ficha jurídica de cada subasta: quién es quién (borrador sujeto a revisión jurídica) ──
+export type AuctionLegal = {
+  sale_model: string | null; owner_kind: string | null; publication_by: string | null; delivery_by: string | null;
+  warranty_by: string | null; warranty_note: string | null; invoicing_by: string | null;
+};
+export const SALE_MODEL: Record<string, { label: string; hint: string }> = {
+  own: { label: "INGESERVE vende un activo propio", hint: "INGESERVE es el vendedor y el propietario del activo." },
+  third_party: { label: "INGESERVE administra la venta por cuenta de un tercero", hint: "El propietario del activo es otra persona; INGESERVE gestiona el proceso." },
+  contact_portal: { label: "INGESERVE solo pone en contacto a comprador y vendedor", hint: "El contrato de compraventa se celebra directamente entre comprador y vendedor." },
+};
+export const OWNER_KIND: Record<string, string> = { seller: "El vendedor publicado", ingeserve: "INGESERVE S.A.S.", other: "Un tercero distinto del vendedor" };
+export const WHO_PUB: Record<string, string> = { seller: "El vendedor", ingeserve: "INGESERVE S.A.S." };
+export const WHO_DELIVERY: Record<string, string> = { seller: "El vendedor", ingeserve: "INGESERVE S.A.S.", buyer_pickup: "El comprador retira el activo" };
+export const WHO_WARRANTY: Record<string, string> = { none: "Sin garantía ofrecida (la legal, si aplica, no se excluye)", seller: "El vendedor", ingeserve: "INGESERVE S.A.S.", manufacturer: "El fabricante" };
+export const WHO_INVOICE: Record<string, string> = { seller: "El vendedor", ingeserve: "INGESERVE S.A.S." };

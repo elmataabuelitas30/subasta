@@ -21,8 +21,17 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql", "0024_aviso_revision_roles.sql", "0025_registro_accesos.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql", "0024_aviso_revision_roles.sql", "0025_registro_accesos.sql", "0026_fase1_legal.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
+  // Solo para las pruebas: los usuarios creados sin pasar por el registro declaran mayoría de edad (salvo los llamados «SinEdad…»).
+  await db.exec(`create function public.zz_test_auto_adult() returns trigger language plpgsql as $$
+    begin
+      if not (coalesce(new.raw_user_meta_data, '{}'::jsonb) ? 'terms_version') and coalesce(new.raw_user_meta_data->>'full_name', '') not like 'SinEdad%' then
+        insert into public.consents (user_id, kind, version) values (new.id, 'mayoria_edad', 'test');
+      end if;
+      return new;
+    end $$;
+    create trigger zz_test_auto_adult_t after insert on auth.users for each row execute function public.zz_test_auto_adult();`);
 }
 
 // Ejecuta como un usuario (rol authenticated) o anónimo, igual que PostgREST.
@@ -1112,6 +1121,61 @@ await ok("también avisa a quien es administrador solo por la tabla de roles", a
   await as(OW, "update assets set serial_number='AVISO-2' where id=$1", [id]);
   await as(OW, "update assets set status='submitted' where id=$1", [id]);
   eq((await root("select 1 from notifications where user_id=$1 and type='asset_review_pending' and body like '%'||(select title from assets where id=$2)||'%'", [RA, id])).rows.length, 1);
+});
+
+
+// ───────────────────────── Fase 1 legal (0026) ─────────────────────────
+console.log("\nFase 1 legal");
+const LA = (await root(`insert into auctions (seller_id,title,description,category,start_price,min_increment,starts_at,ends_at,current_price)
+  values ($1,'Ficha jurídica','descripcion larga ok','otros',100,10, now(), now()+interval '2 days', 100) returning id`, [J])).rows[0].id;
+await ok("la ficha jurídica nace vacía (pendiente): no se inventa nada", async () => {
+  eq((await root("select count(*)::int n from auction_legal where auction_id=$1", [LA])).rows[0].n, 0);
+  eq((await root("select auction_legal_json($1) j", [LA])).rows[0].j, {});
+});
+await rejects("un vendedor no puede definir la ficha jurídica de su subasta", () => as(J, `select set_auction_legal($1, '{"sale_model":"own"}'::jsonb)`, [LA]), "administrador");
+await rejects("un usuario no puede escribir directamente en la ficha", () => as(J, "insert into auction_legal (auction_id, sale_model) values ($1,'own')", [LA]));
+await ok("un administrador define quién es quién y queda en la auditoría", async () => {
+  await as(ADM, `select set_auction_legal($1, '{"sale_model":"third_party","owner_kind":"other","owner_name":"Constructora Prueba","publication_by":"ingeserve","delivery_by":"seller","warranty_by":"none","invoicing_by":"seller"}'::jsonb)`, [LA]);
+  const j = (await root("select auction_legal_json($1) j", [LA])).rows[0].j;
+  eq(j.sale_model, "third_party"); eq(j.owner_name, "Constructora Prueba");
+  eq((await root("select count(*)::int n from audit_logs where action='auction.legal_profile' and entity_id=$1", [LA])).rows[0].n, 1);
+});
+await rejects("venta de activo propio exige que el propietario sea INGESERVE", () => as(ADM, `select set_auction_legal($1, '{"sale_model":"own","owner_kind":"seller"}'::jsonb)`, [LA]));
+await ok("la ficha es pública, pero el nombre del propietario solo lo ven admin, vendedor y ganador", async () => {
+  eq((await as(null, "select sale_model from auction_legal where auction_id=$1", [LA])).rows[0].sale_model, "third_party");
+  await rejects("anónimo sin acceso a la tabla privada", () => as(null, "select owner_name from auction_legal_private"), "permission denied");
+  eq((await as(B, "select owner_name from auction_legal_private where auction_id=$1", [LA])).rows.length, 0);
+  eq((await as(J, "select owner_name from auction_legal_private where auction_id=$1", [LA])).rows.length, 1);
+});
+await ok("la ficha no contiene datos de pago ni bancarios", async () => {
+  const c = (await root("select column_name from information_schema.columns where table_name='auction_legal'")).rows.map((r) => r.column_name).join(",");
+  if (/pay|bank|account|cuenta/i.test(c)) throw new Error("columnas de pago: " + c);
+});
+await ok("la instantánea del compromiso incluye la ficha jurídica", async () => {
+  const sn = (await root("select order_snapshot($1) s", [LA])).rows[0].s;
+  eq(sn.legal.sale_model, "third_party"); eq(sn.legal.owner_name, "Constructora Prueba");
+});
+await ok("datos de empresa ampliados: web, correo de datos y domicilio judicial se publican en company_public", async () => {
+  await root("update platform_settings set website='https://ejemplo.test', data_email='datos@ejemplo.test', judicial_address='Calle 1' where id=1");
+  const r = (await as(null, "select website, data_email, judicial_address from company_public")).rows[0];
+  eq(r.website, "https://ejemplo.test"); eq(r.judicial_address, "Calle 1");
+  await root("update platform_settings set website=null, data_email=null, judicial_address=null where id=1");
+});
+const MINOR = "00000000-0000-0000-0000-0000000000e9";
+await root(`insert into auth.users (id,email,raw_user_meta_data) values ('${MINOR}','menor@x.co','{"full_name":"SinEdad Uno"}')`);
+await rejects("sin declarar mayoría de edad no se puede pujar", () => as(MINOR, "select place_bid($1, 110)", [LA]), "mayor de edad");
+await rejects("ni dejar una puja automática", () => as(MINOR, "select set_auto_bid($1, 500)", [LA]), "mayor de edad");
+await ok("al declarar queda evidencia con IP y navegador, una sola vez, y ya puede pujar", async () => {
+  await as(MINOR, "select declare_adult('1.2.3.4','test-agent')");
+  await as(MINOR, "select declare_adult('1.2.3.4','test-agent')");
+  const r = (await root("select count(*)::int n, max(ip) ip from consents where user_id=$1 and kind='mayoria_edad'", [MINOR])).rows[0];
+  eq(r.n, 1); eq(r.ip, "1.2.3.4");
+  await as(MINOR, "select place_bid($1, 110)", [LA]);
+});
+await ok("el registro con la declaración la guarda como autorización", async () => {
+  const U = "00000000-0000-0000-0000-0000000000ea";
+  await root(`insert into auth.users (id,email,raw_user_meta_data) values ('${U}','adulto@x.co','{"full_name":"Adulto Dos","adult_declaration":true,"adult_version":"borrador-1","consent_ip":"9.9.9.9"}')`);
+  eq((await root("select has_adult_declaration($1) h", [U])).rows[0].h, true);
 });
 
 console.log(`\n${pass} correctas, ${fail} fallidas`);

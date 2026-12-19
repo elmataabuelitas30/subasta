@@ -20,6 +20,9 @@ export function CompanyForm({ s }: { s: S }) {
         <div className="sm:col-span-2"><F s={s} id="address" label="Domicilio principal" /></div>
         <F s={s} id="email" label="Correo corporativo" type="email" />
         <F s={s} id="phone" label="Teléfono corporativo" type="tel" />
+        <F s={s} id="data_email" label="Correo para protección de datos" type="email" />
+        <F s={s} id="website" label="Sitio web oficial" type="url" placeholder="https://" />
+        <div className="sm:col-span-2"><F s={s} id="judicial_address" label="Dirección de notificaciones judiciales" /></div>
       </section>
       <section className="card grid gap-4 p-6 sm:grid-cols-2">
         <h2 className="text-lg font-bold sm:col-span-2">Cuenta bancaria <span className="text-sm font-normal text-muted">(visible solo para administradores)</span></h2>

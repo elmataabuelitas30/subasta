@@ -1,7 +1,7 @@
 // Modelo del documento «Compromiso formal de compraventa».
 // BORRADOR sujeto a revisión de un abogado colombiano antes de su uso comercial.
 // Una sola fuente para la pantalla y el PDF. Los datos vienen de la instantánea inmutable (order_documents.snapshot).
-import { CONDITION_LABEL, DOC_TYPES } from "./legal";
+import { CONDITION_LABEL, DOC_TYPES, OWNER_KIND, SALE_MODEL, WHO_DELIVERY, WHO_INVOICE, WHO_PUB, WHO_WARRANTY, type AuctionLegal } from "./legal";
 
 export const ORDER_STATUS: Record<string, string> = {
   pending_acceptance: "Pendiente de aceptación",
@@ -45,6 +45,8 @@ export type Snapshot = {
     condition: string | null; location_city: string | null; location_detail: string | null; images: string[]; specs: Record<string, string>;
   };
   inspection: { result: string; report_sha256: string | null } | null;
+  /** Ficha jurídica de la subasta (ausente en versiones anteriores a la migración 0026). */
+  legal?: Partial<AuctionLegal> & { owner_name?: string | null };
 };
 
 export type Section = { title: string; rows?: [string, string][]; paragraphs?: string[] };
@@ -82,6 +84,15 @@ export function buildSections(s: Snapshot, meta: { orderId: string; version: num
     ] },
     { title: "2. Comprador", rows: partyRows(s.buyer) },
     { title: "3. Vendedor y propietario del activo", rows: partyRows(s.seller) },
+    ...(s.legal ? [{ title: "3 bis. Modalidad de la operación y responsables", rows: [
+      ["Modalidad", s.legal.sale_model ? SALE_MODEL[s.legal.sale_model].label : `${BLANK} (pendiente de definir)`],
+      ["Propietario del activo", (s.legal.owner_kind ? OWNER_KIND[s.legal.owner_kind] : `${BLANK} (pendiente de definir)`) + (s.legal.owner_kind === "other" && s.legal.owner_name ? ` · ${s.legal.owner_name}` : "")],
+      ["Responsable de la publicación", s.legal.publication_by ? WHO_PUB[s.legal.publication_by] : `${BLANK} (pendiente de definir)`],
+      ["Responsable de la entrega", s.legal.delivery_by ? WHO_DELIVERY[s.legal.delivery_by] : `${BLANK} (pendiente de definir)`],
+      ["Garantía expresamente ofrecida por", s.legal.warranty_by ? WHO_WARRANTY[s.legal.warranty_by] : `${BLANK} (pendiente de definir)`],
+      ...(s.legal.warranty_note ? [["Condiciones de la garantía", s.legal.warranty_note] as [string, string]] : []),
+      ["Responsable de la facturación", s.legal.invoicing_by ? WHO_INVOICE[s.legal.invoicing_by] : `${BLANK} (pendiente de definir)`],
+    ] as [string, string][] }] : []),
     { title: "4. Identificación del activo", rows: [
       ["Activo", a.title], ["Marca", v(a.brand)], ["Modelo", v(a.model)], ["Año", v(a.year)], ["Número de serie / placa", v(a.serial_number)],
       ["Ubicación", [a.location_detail, a.location_city].filter(Boolean).join(", ") || BLANK],

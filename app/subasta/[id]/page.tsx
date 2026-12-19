@@ -4,10 +4,13 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAuction, getCategories, tick } from "@/lib/queries";
 import { BidPanel } from "@/components/BidPanel";
+import { AdultNotice } from "@/components/AdultNotice";
+import { AuctionLegalCard } from "@/components/AuctionLegalCard";
+import { getAccess } from "@/lib/access";
 import { FollowButton, ReportButton, ViewTracker } from "@/components/AuctionActions";
 import { Gallery } from "@/components/Gallery";
 import { dateTime, money, STATUS_LABEL } from "@/lib/format";
-import { CONDITION_LABEL, INSPECTION_RESULT } from "@/lib/legal";
+import { CONDITION_LABEL, INSPECTION_RESULT, type AuctionLegal } from "@/lib/legal";
 import type { Auction, BidRow, PublicGeo } from "@/lib/types";
 import { AUCTION_COLS } from "@/lib/queries";
 import { CompareToggle } from "@/components/CompareControls";
@@ -55,6 +58,12 @@ export default async function Page({ params }: Props) {
   const { data: simAuctions } = simRows.length ? await sb.from("auctions").select(AUCTION_COLS).in("id", simRows.map((r) => r.auction_id)) : { data: [] };
   const simOrdered = simRows.map((r) => ((simAuctions as unknown as Auction[]) ?? []).find((x) => x.id === r.auction_id)).filter(Boolean) as Auction[];
   const sellerVerified = !!(sp as { verified?: boolean } | null)?.verified;
+  const [{ data: legalRow }, { data: ownerRow }, { data: adultRow }] = await Promise.all([
+    sb.from("auction_legal").select("*").eq("auction_id", a.id).maybeSingle(),
+    sb.from("auction_legal_private").select("owner_name").eq("auction_id", a.id).maybeSingle(),
+    userId ? sb.rpc("has_adult_declaration", { p_user: userId }) : Promise.resolve({ data: true }),
+  ]);
+  const me = await getAccess();
   const { data: geoRows } = a.asset_id ? await sb.rpc("auction_geo", { p_auction: a.id }) : { data: null };
   const geo = ((geoRows as PublicGeo[] | null) ?? [])[0] ?? null;
   const { data: asset } = a.asset_id ? await sb.from("asset_public").select("*").eq("id", a.asset_id).maybeSingle() : { data: null };
@@ -72,6 +81,7 @@ export default async function Page({ params }: Props) {
             <h2 className="text-lg font-bold">Descripción</h2>
             <p className="mt-2 whitespace-pre-line leading-relaxed text-muted">{a.description}</p>
           </section>
+          <AuctionLegalCard auctionId={a.id} legal={legalRow as Partial<AuctionLegal> | null} ownerName={(ownerRow as { owner_name?: string } | null)?.owner_name ?? null} sellerName={seller?.full_name ?? null} sellerId={a.seller_id} isAdmin={!!me?.isAdmin} />
           <section>
             <h2 className="text-lg font-bold">Historial de precios</h2>
             <div className="card mt-2 p-5">
@@ -104,6 +114,7 @@ export default async function Page({ params }: Props) {
               Vendedor: <Link href={`/vendedor/${a.seller_id}`} className="font-semibold text-ink hover:text-brand">{seller?.full_name ?? "—"}</Link>{sellerVerified && <span className="ml-1.5 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-ok">Verificado</span>} · {a.views} visitas
             </p>
           </div>
+          {userId && adultRow === false && <AdultNotice />}
           <BidPanel auction={a} userId={userId} initialBids={(bids as BidRow[]) ?? []} />
           <div className="card grid gap-2 p-5 text-sm">
             <div className="flex justify-between"><span className="text-muted">Precio inicial</span><span className="font-semibold">{money(a.start_price)}</span></div>

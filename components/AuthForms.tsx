@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { useFormDraft } from "@/lib/useFormDraft";
 import { signIn, signUp, forgotPassword, resetPassword, type FormState } from "@/app/actions/auth";
-import { DOC_TYPES } from "@/lib/legal";
+import { ADULT_TEXT, DOC_TYPES } from "@/lib/legal";
 
 function Msg({ s }: { s: FormState }) {
   if (!s) return null;
@@ -151,6 +151,8 @@ export function RegisterForm({ company = {} }: { company?: CompanyInfo }) {
       <p className="rounded-lg bg-surface p-3.5 text-sm text-muted">Tu cuenta nace como <strong className="text-ink">comprador</strong>: podrás ver subastas, ofertar y comprar. Si luego quieres vender, solicita la cuenta de vendedor desde tu panel; INGESERVE debe aprobarla expresamente.</p>
       <label className="flex items-start gap-2.5 rounded-lg bg-surface p-3.5 text-sm"><input type="checkbox" name="accept_terms" required defaultChecked={false} className="mt-1 size-4 accent-brand-btn" />
         <span>Acepto los <Link href="/legal/condiciones" target="_blank" className="font-semibold text-brand underline">términos y condiciones</Link>.</span></label>
+      <label className="flex items-start gap-2.5 rounded-lg bg-surface p-3.5 text-sm"><input type="checkbox" name="accept_adult" required defaultChecked={false} className="mt-1 size-4 accent-brand-btn" />
+        <span>{ADULT_TEXT}</span></label>
       <DataAuthorization c={company} />
       <Msg s={s} />
       <Submit pending={pending}>Crear mi cuenta</Submit>
