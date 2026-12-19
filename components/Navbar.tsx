@@ -1,3 +1,4 @@
+import { MobileMenu } from "./MobileMenu";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions/auth";
@@ -41,7 +42,7 @@ export async function Navbar() {
           <input id="nav-q" name="q" type="search" placeholder="Buscar excavadoras, generadores, camiones…" className="field !min-h-9 bg-surface pl-9 shadow-none" />
         </form>
         <nav className="ml-auto flex items-center gap-0.5 whitespace-nowrap text-[13px] sm:gap-2 sm:text-sm" aria-label="Principal">
-          <Link href="/subastas" className="rounded-md px-2 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:px-3">Subastas</Link>
+          <Link href="/subastas" className="hidden rounded-md px-2 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:block sm:px-3">Subastas</Link>
           <Link href="/mapa" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink md:block">Mapa</Link>
           <Link href="/calendario" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink md:block">Calendario</Link>
           <Link href="/asistente" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:block">Asistente</Link>
@@ -51,8 +52,8 @@ export async function Navbar() {
               <Link href="/vender" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink sm:block">Vender</Link>
               <NotifBell key={unread} userId={user.id} initial={unread} />
               {isAdmin && <Link href="/admin" className="hidden rounded-md px-3 py-2 font-medium text-muted hover:bg-surface hover:text-ink md:block">Administración</Link>}
-              <Link href="/panel" className="btn-ghost !min-h-9 max-w-[9rem] truncate">{name.split(" ")[0] || "Mi panel"}</Link>
-              <form action={signOut}><button className="rounded-md px-2 py-2 text-muted hover:text-ink sm:px-3" type="submit">Salir</button></form>
+              <Link href="/panel" className="btn-ghost !min-h-9 max-w-[5.5rem] truncate sm:max-w-[9rem]">{name.split(" ")[0] || "Mi panel"}</Link>
+              <form action={signOut} className="hidden sm:block"><button className="rounded-md px-2 py-2 text-muted hover:text-ink sm:px-3" type="submit">Salir</button></form>
             </>
           ) : (
             <>
@@ -60,6 +61,10 @@ export async function Navbar() {
               <Link href="/registro" className="btn-primary !min-h-9 !px-3" aria-label="Crear cuenta"><span className="sm:hidden">Registro</span><span className="hidden sm:inline">Crear cuenta</span></Link>
             </>
           )}
+          <MobileMenu
+            links={[{ href: "/subastas", label: "Subastas" }, { href: "/mapa", label: "Mapa" }, { href: "/calendario", label: "Calendario" }, { href: "/asistente", label: "Asistente" }, ...(user ? [{ href: "/vender", label: "Vender" }] : []), ...(isAdmin ? [{ href: "/admin", label: "Administración" }] : [])]}
+            signOut={user ? <form action={signOut}><button className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-hot hover:bg-surface" type="submit">Salir</button></form> : undefined}
+          />
         </nav>
       </div>
     </header>

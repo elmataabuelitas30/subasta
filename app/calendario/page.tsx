@@ -28,7 +28,7 @@ export default async function Page() {
       <h1 className="text-2xl font-semibold sm:text-3xl">Calendario de subastas</h1>
       <p className="mb-8 mt-1 text-sm text-muted">Próximos 60 días: inicios y cierres reales, en hora de Colombia.</p>
       {evs.length === 0 ? <p className="rounded-xl border border-dashed border-line p-10 text-center text-muted">No hay subastas programadas ni por cerrar en este periodo. <Link href="/subastas" className="font-medium text-brand underline">Ver subastas</Link></p> : (
-        <ol className="grid gap-8">
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-8">
           {[...groups.values()].map((g) => (
             <li key={g[0].at.toISOString()}>
               <h2 className="mb-2 text-sm font-semibold text-muted first-letter:uppercase">{day(g[0].at)}</h2>

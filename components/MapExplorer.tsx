@@ -96,7 +96,7 @@ export function MapExplorer({ places, categories, initialCenter, initialRadius }
   );
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
       <aside className="card h-fit p-4 lg:sticky lg:top-20">
         <button type="button" className="flex w-full items-center justify-between font-semibold lg:hidden" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}>
           Filtros <span aria-hidden>{showFilters ? "▲" : "▼"}</span>
@@ -107,7 +107,7 @@ export function MapExplorer({ places, categories, initialCenter, initialRadius }
         </div>
       </aside>
 
-      <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         <div className="relative">
           <OsmMap label="Mapa de maquinaria publicada" className="h-[55vh] min-h-72 lg:h-[62vh]"
             points={rows.map((r) => ({ id: r.id, lat: r.lat, lng: r.lng, accuracy: r.accuracy, label: r.title }))}
@@ -143,7 +143,7 @@ export function MapExplorer({ places, categories, initialCenter, initialRadius }
         </div>
 
         {!loading && !rows.length && !result.error && <p className="card p-6 text-center text-muted">Ningún equipo coincide. Prueba con un radio mayor o quita filtros.</p>}
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((r) => (
             <li key={r.id}>
               <button type="button" onClick={() => setSelected(r.id)} aria-pressed={r.id === selected}
