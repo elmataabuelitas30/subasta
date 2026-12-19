@@ -2,6 +2,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { recordAccess } from "@/lib/accessLog";
 import { DATA_AUTH_VERSION, DOC_TYPES, PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 
 export type FormState = { error?: string; ok?: string; values?: Record<string, string> } | undefined;
@@ -91,11 +92,13 @@ export async function signIn(_: FormState, f: FormData): Promise<FormState> {
     await sb.auth.signOut();
     return { error: "Tu cuenta está suspendida. Contacta a soporte.", values };
   }
+  await recordAccess("login");
   redirect(safeNext(str(f, "next")));
 }
 
 export async function signOut() {
   const sb = await createClient();
+  await recordAccess("logout");
   await sb.auth.signOut();
   redirect("/");
 }

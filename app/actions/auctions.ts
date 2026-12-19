@@ -1,4 +1,5 @@
 "use server";
+import { recordAccess } from "@/lib/accessLog";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +43,7 @@ export async function createAuction(input: NewAuction): Promise<ActionResult> {
     extension_seconds: ext, award_mode: input.award_mode === "conditional" ? "conditional" : "automatic",
   }).select("id").single();
   if (error) return { error: error.message.includes("row-level security") ? "Tu cuenta no puede publicar (suspendida o sin sesión)." : error.message };
+  await recordAccess("auction_create", data.id);
   revalidatePath("/");
   redirect(`/subasta/${data.id}`);
 }

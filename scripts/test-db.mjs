@@ -21,7 +21,7 @@ async function setup() {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql", "0024_aviso_revision_roles.sql"])
+  for (const f of ["0001_core.sql", "0003_fase1_identidad.sql", "0005_fase2_activos.sql", "0007_fase3_motor.sql", "0008_ubicacion_subasta.sql", "0009_fase45_compromiso.sql", "0011_privacidad.sql", "0012_documentos.sql", "0013_vendedores.sql", "0014_ocultar_reserva.sql", "0015_anonimato_y_tiempo_real.sql", "0016_ia.sql", "0017_tema.sql", "0018_tema_automatico.sql", "0019_pdf_compromiso.sql", "0020_oportunidades.sql", "0022_mapa.sql", "0023_aviso_revision.sql", "0024_aviso_revision_roles.sql", "0025_registro_accesos.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 }
 
@@ -1092,6 +1092,16 @@ await ok("al enviar un activo a revisión, el administrador recibe un aviso (y e
   eq(r.rows.length, 1);
   eq(r.rows[0].title, "Hay un activo por revisar");
   eq((await as(OW, "select 1 from notifications where type='asset_review_pending'")).rows.length, 0);
+});
+await ok("registro de accesos: guarda IP propia, solo lo leen admin/auditor y es inmutable", async () => {
+  await as(A, "select log_access('login', '203.0.113.7', 'Navegador X', null)");
+  const own = await as(A, "select 1 from access_log");
+  eq(own.rows.length, 0); // un usuario normal no puede leerlo
+  const adm = await as(ADM, "select ip, event, user_id from access_log where ip='203.0.113.7'");
+  eq(adm.rows.length, 1); eq(adm.rows[0].event, "login"); eq(adm.rows[0].user_id, A);
+  await rejects("no se puede editar", () => root("update access_log set ip='1.1.1.1'"));
+  await rejects("no se puede borrar", () => root("delete from access_log"));
+  await rejects("evento inválido", () => as(A, "select log_access('hackeo', '1.1.1.1', 'x', null)"));
 });
 await ok("también avisa a quien es administrador solo por la tabla de roles", async () => {
   const RA = E;

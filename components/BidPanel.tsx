@@ -1,4 +1,5 @@
 "use client";
+import { logBid } from "@/app/actions/access";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -94,6 +95,7 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
     const { error } = await createClient().rpc("place_bid", { p_auction: auction.id, p_amount: value });
     setBusy(false);
     if (error) { setErr(error.message); refresh(); return; }
+    void logBid("bid", auction.id);
     setOkMsg(`Puja de ${money(value)} registrada.`);
     setAmount("");
     refresh();
@@ -108,6 +110,7 @@ export function BidPanel({ auction, userId, initialBids }: { auction: Auction; u
     const { data, error } = await createClient().rpc("set_auto_bid", { p_auction: auction.id, p_max: v });
     setBusy(false);
     if (error) { setAutoMsg({ e: error.message }); return; }
+    void logBid("auto_bid", auction.id);
     setAutoMsg({ ok: data?.you_lead ? "Puja automática activa. Vas ganando." : "Puja automática activa, pero otro postor tiene un máximo mayor." });
     setMaxInput(""); await loadMax(); refresh();
   }

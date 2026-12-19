@@ -19,7 +19,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       { t: "p", small: true, text: "Ley 1581 de 2012, Decreto 1074 de 2015 y normas que la reglamentan." },
       { t: "heading", text: "1. Responsable del tratamiento" }, owner(c),
       { t: "heading", text: "2. Datos que recolectamos" },
-      { t: "bullets", items: ["Identificación: nombre, tipo y número de documento, NIT y datos del representante legal.", "Contacto: correo, teléfono, dirección y ciudad.", "Documentos de verificación que el usuario carga voluntariamente.", "Actividad en la plataforma: ofertas, subastas, operaciones y registros de auditoría.", "Datos técnicos: dirección IP y navegador en aceptaciones y acciones sensibles."] },
+      { t: "bullets", items: ["Identificación: nombre, tipo y número de documento, NIT y datos del representante legal.", "Contacto: correo, teléfono, dirección y ciudad.", "Documentos de verificación que el usuario carga voluntariamente.", "Actividad en la plataforma: ofertas, subastas, operaciones y registros de auditoría.", "Datos técnicos: dirección IP y navegador en aceptaciones, inicios y cierres de sesión, ofertas y otras acciones sensibles, que se guardan en un registro de seguridad."] },
       { t: "heading", text: "3. Finalidades" },
       { t: "p", text: "Necesarias (para crear y administrar la cuenta): verificar identidad, operar subastas y compraventas, prevenir fraude, cumplir obligaciones legales y atender solicitudes." },
       { t: "p", text: "Opcionales (independientes y voluntarias; no condicionan la cuenta): comunicaciones comerciales y publicidad. Pueden otorgarse o retirarse en cualquier momento." },

@@ -12,7 +12,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     ] : []),
     { label: "Plataforma", items: [
       ...(me.isSuper ? [{ href: "/admin/empresa", label: "Datos de la empresa" }, { href: "/admin/condiciones", label: "Condiciones de compraventa" }] : []),
-      ...(me.isSuper || me.isAuditor ? [{ href: "/admin/auditoria", label: "Auditoría" }] : []),
+      ...(me.isSuper || me.isAuditor ? [{ href: "/admin/auditoria", label: "Auditoría" }, { href: "/admin/accesos", label: "Accesos e IP" }] : []),
     ] },
   ];
   return <SidebarShell title="Administración" subtitle={me.isSuper ? "Administrador general" : me.isAdmin ? "Administrador" : "Auditor"} groups={groups}>{children}</SidebarShell>;

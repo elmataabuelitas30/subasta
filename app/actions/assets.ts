@@ -1,4 +1,5 @@
 "use server";
+import { recordAccess } from "@/lib/accessLog";
 import { revalidatePath } from "next/cache";
 import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -71,6 +72,7 @@ export async function submitAsset(id: string): Promise<Res> {
   const sb = await createClient();
   const { error } = await sb.from("assets").update({ status: "submitted" }).eq("id", id);
   if (error) return { error: dbError(error) };
+  await recordAccess("asset_submit", id);
   revalidatePath(`/panel/activos/${id}`); revalidatePath("/panel/activos");
   return { ok: "Enviado a revisión." };
 }
